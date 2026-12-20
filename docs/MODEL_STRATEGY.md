@@ -1,55 +1,59 @@
-# Julia foundation-model strategy
+# Julia model strategy — final initial plan
 
 ## Decision
 
-Use the post-trained conversational checkpoint **Qwen/Qwen3-8B** as Julia's initial foundation model.
+Build **Julia-600M**, a decoder-only Transformer with approximately 600 million parameters, initialized entirely from random weights. Do not load Qwen, Llama, or any other pretrained checkpoint in the current training path.
 
-Official references:
-- Model card: https://huggingface.co/Qwen/Qwen3-8B
-- License file: https://huggingface.co/Qwen/Qwen3-8B/blob/main/LICENSE
-- Qwen3 technical announcement: https://qwenlm.github.io/blog/qwen3/
-- Qwen's fine-tuning guide/example: https://github.com/QwenLM/Qwen3/blob/main/docs/source/training/ms_swift.md
+The Qwen3-8B fine-tuning direction is deferred as an optional future experiment. It is not the current plan.
 
-The model card identifies approximately 8.2B parameters, 36 layers, grouped-query attention with 32 query heads and 8 key/value heads, and 32,768 native context tokens (131,072 with YaRN). It lists Apache-2.0. Verify the exact revision and current license before using or redistributing weights.
+## Why this is the chosen starting point
 
-## Why the conversational checkpoint
+- The user has chosen a smaller from-scratch model as the final initial target.
+- A 600M model is a more manageable engineering and training milestone than an 8B foundation model.
+- It still requires a substantial, clean corpus, a tested Transformer implementation, and repeated GPU training runs. It will not have the language capability of a mature 8B instruction-tuned model at the start.
 
-Use `Qwen/Qwen3-8B`, not `Qwen/Qwen3-8B-Base`, for the first Julia prototype. The selected checkpoint has already completed pretraining and post-training, so we can customize assistant behavior without first having to teach a base model how to follow instructions. Consider the Base checkpoint only if a later experiment specifically needs base-model continuation or a different post-training recipe.
+## Model and training phases
 
-## Adaptation plan
+1. Implement a configurable decoder-only Transformer in Julia.
+2. Verify parameter count and random initialization.
+3. Validate forward pass, next-token loss, backward gradients, optimizer update, and checkpoint round-trip on a tiny configuration.
+4. Scale the same implementation to approximately 600M parameters.
+5. Pretrain on reviewed, licensed text using next-token prediction.
+6. Add a separate supervised instruction-tuning stage after base pretraining.
+7. Evaluate and only then integrate into the Julia assistant application.
 
-- Begin with supervised fine-tuning using LoRA or QLoRA.
-- Keep the original Qwen weights frozen; train a small adapter.
-- Store the adapter as a separate, versioned artifact. Do not overwrite or modify the upstream model.
-- Build a compact, high-quality dataset for Julia's identity, response style, coding workflow, tool-call formats, and safe approval behavior.
-- Evaluate against held-out examples and the unmodified model before accepting an adapter.
-- Keep factual/reference knowledge in retrieval rather than trying to memorize frequently changing documents in model weights.
+## Language roles
 
-QLoRA is a parameter-efficient approach: the foundation model is loaded in lower precision while additional LoRA parameters are trained. It reduces memory needs but does not make an 8B training run fit on every GPU. Hugging Face's PEFT documentation describes 4-bit NF4 quantization with LoRA; Qwen's 8B example lists 22 GB GPU memory for its particular LoRA self-cognition run. These are references, not a blanket guarantee for every configuration.
+- **Julia is primary:** model layers, initialization, training loop, optimizer, checkpointing, tokenizer/data interfaces, evaluation, and assistant application.
+- **Python is support:** corpus preparation, data conversion, and selected evaluation/utility scripts only.
+- **C++ is optional:** only for profiled bottlenecks where a native kernel is justified.
 
-## Language responsibilities
+Do not quietly move the model implementation to Python. If a critical operation cannot yet be implemented reliably in Julia, document the gap and keep any bridge narrow and temporary.
 
-### Julia — primary application and orchestration language
+## Candidate hardware: AWS g5.xlarge
 
-Own the assistant service, request lifecycle, memory/retrieval interfaces, permission checks, tool routing, dataset validation, run orchestration, evaluation reports, model/adapter registry, and operational integrations.
+The g5.xlarge instance family configuration is commonly listed with an NVIDIA A10G GPU with 24 GiB GPU memory, 4 vCPUs, and 16 GiB system memory. Verify the exact instance details, region availability, quota, EBS cost, and current price in the AWS console before launching.
 
-### Python — limited model-runtime bridge
+A 24 GiB A10G is a plausible starting target for a carefully memory-managed 600M training run. It is not a guarantee. A rough FP32 accounting for 600M parameters is 2.4 GB for weights, 2.4 GB for gradients, and 4.8 GB for two Adam moments, before activations, temporary buffers, and runtime overhead. Mixed precision changes this budget and may introduce master weights. Measure the actual implementation.
 
-Use the mature Transformers/PEFT/PyTorch ecosystem for Qwen3 fine-tuning and, initially, model loading where Julia packages do not provide equivalent supported features. Keep the bridge small and expose a stable interface to Julia. Do not duplicate application logic in Python.
+Initial profile:
+- micro-batch 1
+- sequence length 256
+- gradient accumulation 2
+- mixed precision only after numerical tests
+- activation/gradient checkpointing if supported
+- frequent full-state checkpoints
 
-### C++ — only when measured
+Do not increase batch size or context until the baseline is stable and memory headroom is measured.
 
-Add native kernels or interfaces only after profiling proves a bottleneck that cannot be solved simply with the supported runtime.
+## Current repository status
 
-## Hardware and rollout
+The existing character bigram example is a smoke test only. It is not the 600M Transformer. The Qwen3 scripts are retained as an optional experiment but must not be described as the active model trainer. The next engineering task is the Julia Transformer implementation and its tests.
 
-- Do not run QLoRA on the previously observed ~5.8 GiB RAM CPU host.
-- Before a training run, inspect GPU model, total/free VRAM, RAM, disk, driver, CUDA/runtime versions, and session time limit.
-- Start with a tiny dataset and short sequence length for a smoke test. A successful smoke test does not prove the full dataset will fit.
-- Save checkpoints frequently and validate adapter save/load before scaling up.
-- Free notebook hardware is variable; never assume a particular GPU or uninterrupted session.
-- Do not provision paid cloud resources or use unrelated production servers without explicit approval.
+## Safety and governance
 
-## What fine-tuning does not provide
-
-A persona adapter does not create durable memory, private document search, safe tool execution, authentication, or user-specific access control. Implement those as separate Julia application services. The model must never be the authority that approves its own external actions.
+- Preserve dataset provenance, licenses, revisions, and hashes.
+- Keep evaluation data held out.
+- Exclude personal conversations and private files unless specifically approved for the exact training purpose.
+- Keep model output separate from authorization. The model cannot approve its own external actions.
+- Do not spend money on cloud resources until the user has checked and approved the expected cost.
