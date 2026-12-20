@@ -46,9 +46,22 @@ Those capabilities belong in Julia's application architecture. Do not train priv
 - `docs/TRAINING_READINESS.md` — readiness and evaluation checklist for Qwen3-8B.
 - `docs/DATA_SOURCES.md` — source catalogue and dataset governance notes.
 - `configs/qwen3-8b.toml` — conservative first-run fine-tuning settings.
-- `scripts/prepare_data.jl` — existing text-preparation utility; review/extend it for the chosen JSONL conversation schema before use.
+- `python/train_qwen3_qlora.py` — QLoRA SFT backend with JSONL validation and adapter-only output.
+- `python/requirements.txt` — Python model-runtime dependencies.
+- `scripts/train_qwen3.jl` — Julia entry point that reads the TOML config and launches the backend.
+- `data/examples/julia_sft.example.jsonl` — one schema example only; not a useful training dataset.
 - `scripts/train_bigram.jl` and `scripts/generate_bigram.jl` — legacy random-init smoke-test only, unrelated to Qwen3-8B fine-tuning.
 - `configs/cpu-600m.toml` — legacy random-init target only; superseded by Qwen3-8B.
+
+## Training setup
+
+1. Create a Python environment with a compatible CUDA-enabled PyTorch build for your GPU.
+2. Install the backend packages: `python -m pip install -r python/requirements.txt` (install the correct PyTorch/CUDA build for the machine first if needed).
+3. Create `data/processed/julia_train.jsonl` and `data/processed/julia_validation.jsonl` using the message format shown in `data/examples/julia_sft.example.jsonl`. Keep a separate held-out test set.
+4. Run the data/hardware smoke test without loading model weights: `python python/train_qwen3_qlora.py --train data/processed/julia_train.jsonl --validation data/processed/julia_validation.jsonl --dry-run`.
+5. Once the GPU and dataset are ready, run from the repository root: `julia --project=. scripts/train_qwen3.jl`.
+
+The dry run checks JSONL structure only. It does not download Qwen, test CUDA kernels, train weights, or prove the full run fits. The first real run must be short and monitored.
 
 ## Data and release rules
 
