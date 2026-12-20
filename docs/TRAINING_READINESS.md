@@ -1,69 +1,60 @@
-# Julia AI — Qwen3-8B training readiness
+# Julia-600M training readiness
 
-## 1. Foundation model
+## A. Model implementation (not yet complete)
 
-- [ ] Confirm repository ID is `Qwen/Qwen3-8B`.
-- [ ] Pin and record the exact model revision/commit.
-- [ ] Save a copy of the upstream model card and license notice in the run manifest.
-- [ ] Confirm the selected runtime supports Qwen3 architecture and the chosen precision.
-- [ ] Keep upstream weights read-only; Julia's changes must be stored as a separate adapter.
+- [ ] Implement decoder-only Transformer blocks in Julia.
+- [ ] Implement token embedding, positional encoding/embedding strategy, attention, MLP, normalization, residuals, and language-model head.
+- [ ] Add configurable model dimensions and a parameter-count report.
+- [ ] Confirm all weights are randomly initialized; no pretrained checkpoint is loaded.
+- [ ] Implement next-token cross-entropy loss.
+- [ ] Implement backward gradients and optimizer update.
+- [ ] Add deterministic seed and numerical-stability tests.
+- [ ] Save and reload model plus optimizer state.
+- [ ] Add a tiny-model overfit test before scaling to 600M.
 
-## 2. Runtime and hardware
+## B. 600M target and hardware
 
-- [ ] Record GPU model, VRAM total/free, system RAM, disk, driver, CUDA/runtime, and Python/Julia versions.
-- [ ] Check that the intended quantization backend is supported on the actual device.
-- [ ] Use a conservative sequence length and micro-batch for the first smoke test.
-- [ ] Checkpoint often enough to recover from notebook/session shutdown.
-- [ ] Stop early if memory is insufficient; do not silently change the model or claim a completed run.
+- [ ] Confirm exact parameter count is close to 600M.
+- [ ] Inspect actual GPU, VRAM, host RAM, disk, CUDA/driver, and Julia/CUDA.jl versions.
+- [ ] Run a tiny forward/backward memory test on the target GPU.
+- [ ] Start with micro-batch 1, sequence length 256, gradient accumulation 2.
+- [ ] Enable supported mixed precision only after numerical checks.
+- [ ] Measure optimizer-state and activation memory; do not infer total fit from parameter size alone.
+- [ ] Save resumable checkpoints frequently.
 
-Qwen's published 8B LoRA self-cognition example lists 22 GB GPU memory for that example. This is a planning reference, not a universal minimum for all LoRA/QLoRA configurations. A ~5.8 GiB CPU host is not an appropriate QLoRA training target for Qwen3-8B.
+AWS g5.xlarge is a candidate, commonly listed with A10G 24 GiB GPU memory, 4 vCPUs, and 16 GiB system RAM. Confirm the exact region and instance configuration in AWS before launch. This is a plausible target, not a guarantee that the final implementation fits.
 
-## 3. Dataset governance
+## C. Dataset governance
 
-- [ ] Use a documented JSONL schema for message conversations.
-- [ ] Record source URL, publisher, dataset revision, collection date, license, terms, source IDs, and content hashes.
-- [ ] Inspect each source's current license and applicable restrictions.
-- [ ] Exclude private conversations and personal files unless the exact use has been explicitly approved.
-- [ ] Remove credentials, secrets, and unnecessary personal information.
+- [ ] Record source URL, publisher, dataset revision, collection date, license, terms, source IDs, and hashes.
+- [ ] Inspect source-specific terms and restrictions before downloading.
+- [ ] Exclude private conversations, credentials, and personal files unless the exact use is explicitly approved.
+- [ ] Remove secrets and unnecessary personal data.
 - [ ] Normalize text and remove malformed records.
-- [ ] Deduplicate exact and near-duplicate examples.
-- [ ] Keep train, validation, and test sets separate by source/document before splitting into samples.
-- [ ] Review answer quality, language balance, and coverage of desired tasks.
+- [ ] Deduplicate exact and near-duplicate documents.
+- [ ] Inspect language, quality, length, and source distribution.
+- [ ] Split train, validation, and test by source/document before token chunking.
+- [ ] Freeze and hash manifests.
 
-## 4. Julia behavior coverage
+## D. Pretraining verification
 
-Prepare distinct, reviewed examples for:
-- [ ] Julia's identity and what it can/cannot do.
-- [ ] Helpful conversational behavior and instruction following.
-- [ ] Coding assistance, debugging, and explanation.
-- [ ] Filipino, English, and Taglish where quality is verified.
-- [ ] Tool selection and structured tool-call examples.
-- [ ] Asking for approval before external side effects.
-- [ ] Handling untrusted documents and prompt-injection attempts.
-- [ ] Acknowledging uncertainty and avoiding fabricated tool results.
+- [ ] Tokenizer training and vocabulary are versioned.
+- [ ] Forward pass produces finite logits and loss.
+- [ ] Backward pass produces finite gradients.
+- [ ] Optimizer update changes parameters.
+- [ ] Tiny dataset overfit test shows loss reduction.
+- [ ] Checkpoint and optimizer state reload successfully.
+- [ ] Resume training preserves step count and optimizer state.
+- [ ] Validation runs without updating weights.
+- [ ] Record tokens/sec, peak VRAM/RAM, loss, elapsed time, and checkpoint hash.
 
-Do not rely on a tiny "who am I" dataset to teach broad assistant competence. Keep changing facts and private user knowledge in retrieval/memory services, not fine-tuning examples.
+## E. Instruction tuning and evaluation (later phase)
 
-## 5. Fine-tuning smoke test
+- [ ] Create a separate reviewed instruction dataset after pretraining.
+- [ ] Keep validation/test examples out of training.
+- [ ] Evaluate instruction following, coding, reasoning, factuality, and uncertainty.
+- [ ] Evaluate Filipino, English, and Taglish if included in training goals.
+- [ ] Test prompt injection and unsafe tool requests.
+- [ ] Keep memory, retrieval, and action permissions in separate application services.
 
-- [ ] Load the pinned Qwen3-8B checkpoint.
-- [ ] Apply the chosen LoRA/QLoRA configuration.
-- [ ] Verify only adapter parameters are trainable.
-- [ ] Run a short forward/backward/update step on a tiny reviewed sample.
-- [ ] Confirm finite loss and gradients.
-- [ ] Save the adapter and reload it with the same base-model revision.
-- [ ] Compare base and adapter outputs on held-out prompts.
-- [ ] Record peak VRAM/RAM, elapsed time, tokens/sec, loss, and artifact hashes.
-
-## 6. Evaluation and release gates
-
-- [ ] Held-out coding and reasoning checks.
-- [ ] Factuality and uncertainty checks.
-- [ ] Philippine English/Taglish checks if included in the training objective.
-- [ ] Tool-call schema and argument correctness.
-- [ ] Prompt-injection and untrusted-input checks.
-- [ ] Privacy and cross-user isolation checks at the application layer.
-- [ ] Confirm the model cannot self-authorize external actions.
-- [ ] Rollback to the base model or previous adapter is tested.
-
-A fine-tuning run is successful only after the adapter can be reloaded and passes the held-out evaluation. A script starting or a loss decreasing is not sufficient evidence of a usable Julia release.
+Do not call Julia trained or ready for assistant use until the relevant training, checkpoint, and held-out evaluation gates pass.
