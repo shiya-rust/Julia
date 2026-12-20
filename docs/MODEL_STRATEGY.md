@@ -1,59 +1,80 @@
-# Julia model strategy — final initial plan
+# Julia model strategy — 600M to 2B roadmap
 
 ## Decision
 
-Build **Julia-600M**, a decoder-only Transformer with approximately 600 million parameters, initialized entirely from random weights. Do not load Qwen, Llama, or any other pretrained checkpoint in the current training path.
+Build **Julia-600M** first: a decoder-only Transformer initialized entirely from random weights. The planned growth path is 600M → 1B → 1.5B → 2B. No pretrained checkpoint is used in the active plan.
 
-The Qwen3-8B fine-tuning direction is deferred as an optional future experiment. It is not the current plan.
+The Qwen3-8B fine-tuning direction is deferred.
 
-## Why this is the chosen starting point
+## First architecture target
 
-- The user has chosen a smaller from-scratch model as the final initial target.
-- A 600M model is a more manageable engineering and training milestone than an 8B foundation model.
-- It still requires a substantial, clean corpus, a tested Transformer implementation, and repeated GPU training runs. It will not have the language capability of a mature 8B instruction-tuned model at the start.
+Proposed 600M configuration:
 
-## Model and training phases
+- Vocabulary: 32,000 tokens.
+- Hidden width: 1,280.
+- Transformer blocks: 28.
+- Attention heads: 20 (head width 64).
+- Standard GELU MLP width: 5,120 (4× hidden width).
+- Tied token embedding and output projection.
+- Decoder-only causal self-attention.
+- Random initialization; next-token prediction objective.
 
-1. Implement a configurable decoder-only Transformer in Julia.
-2. Verify parameter count and random initialization.
-3. Validate forward pass, next-token loss, backward gradients, optimizer update, and checkpoint round-trip on a tiny configuration.
-4. Scale the same implementation to approximately 600M parameters.
-5. Pretrain on reviewed, licensed text using next-token prediction.
-6. Add a separate supervised instruction-tuning stage after base pretraining.
-7. Evaluate and only then integrate into the Julia assistant application.
+This estimates roughly 592M parameters before final implementation details. The model must report its actual parameter count; do not label it 600M until measured.
 
-## Language roles
+## Growth stages
 
-- **Julia is primary:** model layers, initialization, training loop, optimizer, checkpointing, tokenizer/data interfaces, evaluation, and assistant application.
-- **Python is support:** corpus preparation, data conversion, and selected evaluation/utility scripts only.
-- **C++ is optional:** only for profiled bottlenecks where a native kernel is justified.
+| Stage | Hidden width | Layers | Attention heads | MLP width | Approx. parameters |
+|---|---:|---:|---:|---:|---:|
+| 600M | 1,280 | 28 | 20 | 5,120 | 592M |
+| 1B | 1,536 | 34 | 24 | 6,144 | 1.01B |
+| 1.5B | 1,792 | 38 | 28 | 7,168 | 1.52B |
+| 2B | 2,048 | 38 | 32 | 8,192 | 1.98B |
 
-Do not quietly move the model implementation to Python. If a critical operation cannot yet be implemented reliably in Julia, document the gap and keep any bridge narrow and temporary.
+These are proposed shapes, not trained checkpoints. The final count depends on biases, normalization, embedding tying, and exact layer implementation.
 
-## Candidate hardware: AWS g5.xlarge
+## How to move between sizes
 
-The g5.xlarge instance family configuration is commonly listed with an NVIDIA A10G GPU with 24 GiB GPU memory, 4 vCPUs, and 16 GiB system memory. Verify the exact instance details, region availability, quota, EBS cost, and current price in the AWS console before launching.
+A larger model is not a simple config edit. Its tensors have different shapes, and adding layers changes the computation. Before using the smaller checkpoint as the starting point for a larger one:
 
-A 24 GiB A10G is a plausible starting target for a carefully memory-managed 600M training run. It is not a guarantee. A rough FP32 accounting for 600M parameters is 2.4 GB for weights, 2.4 GB for gradients, and 4.8 GB for two Adam moments, before activations, temporary buffers, and runtime overhead. Mixed precision changes this budget and may introduce master weights. Measure the actual implementation.
+1. Implement and test a deterministic checkpoint format.
+2. Prototype a width/depth expansion method on tiny models.
+3. Copy compatible weights, initialize added dimensions/blocks using a documented method, and verify tensor mappings.
+4. Compare the expanded model's outputs with the smaller model on fixed prompts.
+5. Continue training and compare validation loss against a same-size-from-scratch control.
+6. If transfer is unstable or offers no benefit, train that larger stage independently.
 
-Initial profile:
-- micro-batch 1
-- sequence length 256
-- gradient accumulation 2
-- mixed precision only after numerical tests
-- activation/gradient checkpointing if supported
-- frequent full-state checkpoints
+Never silently reshape or discard checkpoint tensors. Keep the original checkpoint and optimizer state immutable.
 
-Do not increase batch size or context until the baseline is stable and memory headroom is measured.
+## Training phases
+
+1. Implement a tiny decoder-only Transformer in Julia and prove forward, loss, gradients, optimizer update, and checkpoint round-trip.
+2. Scale the verified implementation to the 600M shape.
+3. Pretrain with next-token prediction on a reviewed, licensed corpus.
+4. Save resumable checkpoints and evaluate on a held-out set.
+5. Run separate instruction tuning after pretraining.
+6. Only then begin 1B, 1.5B, and 2B experiments.
+
+## Julia-first software stack
+
+- Flux.jl for model composition, automatic differentiation integration, and training examples.
+- CUDA.jl for NVIDIA GPU arrays and kernels.
+- Optimisers.jl for optimizer state and updates.
+- Julia standard libraries for configuration, logging, hashing, and basic file handling.
+- Add other packages only when a concrete implementation need is identified.
+
+Use the official documentation linked in `docs/TRAINING_RESOURCES.md`. Keep the Transformer and training orchestration in Julia.
+
+## Hardware and budget
+
+The g5.xlarge A10G is a candidate for initial 600M experiments, not a guarantee of full-run fit or affordable training. Check exact region availability, current price, quota, storage, and expected runtime before any paid launch. The 1B–2B stages will need a new memory/performance estimate and may require more capable or multiple GPUs.
 
 ## Current repository status
 
-The existing character bigram example is a smoke test only. It is not the 600M Transformer. The Qwen3 scripts are retained as an optional experiment but must not be described as the active model trainer. The next engineering task is the Julia Transformer implementation and its tests.
+The existing character bigram example is a smoke test only. It is not the 600M Transformer. The executable Transformer, tokenizer pipeline, full training loop, checkpoint/resume logic, and tests remain to be implemented. Do not claim training has begun or completed until it actually has.
 
-## Safety and governance
+## Data and safety
 
 - Preserve dataset provenance, licenses, revisions, and hashes.
-- Keep evaluation data held out.
+- Keep validation and test sources separate from training.
 - Exclude personal conversations and private files unless specifically approved for the exact training purpose.
 - Keep model output separate from authorization. The model cannot approve its own external actions.
-- Do not spend money on cloud resources until the user has checked and approved the expected cost.
