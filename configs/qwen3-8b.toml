@@ -1,0 +1,49 @@
+# Qwen3-8B initial supervised fine-tuning configuration.
+# Conservative starting point; measure actual VRAM before running.
+# This is a configuration target, not evidence of a tested training run.
+
+[model]
+repo_id = "Qwen/Qwen3-8B"
+revision = "main" # Replace with a pinned commit hash before a reproducible run.
+parameters = 8200000000
+native_context_tokens = 32768
+license = "Apache-2.0"
+weights = "pretrained_frozen"
+adapter_output = "artifacts/julia-qwen3-8b-lora"
+
+[training]
+method = "qlora"
+device = "cuda"
+load_in_4bit = true
+quantization_type = "nf4"
+double_quantization = true
+compute_dtype = "bf16_if_supported_else_fp16"
+sequence_length = 2048
+micro_batch_size = 1
+gradient_accumulation_steps = 8
+epochs = 1
+learning_rate = 0.0002
+warmup_ratio = 0.03
+weight_decay = 0.0
+logging_steps = 10
+save_steps = 50
+seed = 1337
+gradient_checkpointing = true
+
+[lora]
+rank = 16
+alpha = 32
+dropout = 0.05
+target_modules = "all-linear"
+
+[data]
+train_jsonl = "data/processed/julia_train.jsonl"
+validation_jsonl = "data/processed/julia_validation.jsonl"
+# Keep the held-out test set outside the trainer.
+test_jsonl = "data/processed/julia_test.jsonl"
+
+[hardware]
+# Qwen's published 8B self-cognition LoRA example reports 22 GB GPU memory.
+# This is a reference for that recipe, not a universal minimum.
+reference_gpu_memory_gb = 22
+require_hardware_probe = true
