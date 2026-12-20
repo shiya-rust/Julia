@@ -1,0 +1,49 @@
+# Planned architecture progression. These are targets, not implemented models.
+# Parameter counts are estimates with tied embeddings and standard GELU MLPs.
+# The training code must calculate the exact count before a run.
+
+[stage_600m]
+target_parameters = 600000000
+vocab_size = 32000
+hidden_size = 1280
+num_layers = 28
+num_attention_heads = 20
+intermediate_size = 5120
+tie_embeddings = true
+status = "first_target"
+
+[stage_1b]
+target_parameters = 1000000000
+vocab_size = 32000
+hidden_size = 1536
+num_layers = 34
+num_attention_heads = 24
+intermediate_size = 6144
+tie_embeddings = true
+status = "future_gate"
+
+[stage_1_5b]
+target_parameters = 1500000000
+vocab_size = 32000
+hidden_size = 1792
+num_layers = 38
+num_attention_heads = 28
+intermediate_size = 7168
+tie_embeddings = true
+status = "future_gate"
+
+[stage_2b]
+target_parameters = 2000000000
+vocab_size = 32000
+hidden_size = 2048
+num_layers = 38
+num_attention_heads = 32
+intermediate_size = 8192
+tie_embeddings = true
+status = "future_gate"
+
+[growth]
+method = "not_yet_selected"
+require_tiny_expansion_prototype = true
+compare_with_training_from_scratch = true
+preserve_original_checkpoints = true
