@@ -1,74 +1,78 @@
 # Julia AI
 
-Julia is a personalized AI assistant built around a pre-trained foundation model.
+Julia is a from-scratch language-model project whose goal is to become a personalized AI assistant.
 
-## Current foundation model
+## Final initial model decision
 
-- **Model:** [Qwen/Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B)
-- **Size:** approximately 8.2 billion parameters.
-- **License shown on the model card:** Apache-2.0. Re-check the model card and license before each redistribution or deployment.
-- **Context:** 32,768 tokens natively; longer context requires the documented YaRN configuration.
-- **Adaptation:** start with LoRA/QLoRA supervised fine-tuning. Keep the original foundation weights frozen and save Julia's learned adapter separately.
+- **Model:** Julia-600M, decoder-only Transformer.
+- **Initialization:** all model weights start from random initialization. No pretrained model weights.
+- **Training objective:** next-token prediction first; instruction tuning comes only after the base model has learned useful language patterns.
+- **Primary implementation:** Julia.
+- **Support languages:** Python for dataset preparation and optional utilities; C++ only for measured performance-critical kernels.
+- **Initial training host target:** AWS EC2 `g5.xlarge` (NVIDIA A10G, 24 GiB GPU memory, 4 vCPUs, 16 GiB system RAM), subject to region/quota availability and a measured memory test.
 
-This replaces the old plan to pretrain a randomly initialized 600M model. The old bigram trainer and 600M config remain only as historical pipeline experiments; they are **not** Julia's foundation model and must not be used as its fine-tuning pipeline.
+This decision supersedes the Qwen3-8B fine-tuning experiment. Qwen-related files remain in the repository as an optional future experiment, but they are not part of the current Julia-600M training path.
 
-## Architecture and language roles
+## Initial training configuration
 
-- **Julia — primary project language:** assistant orchestration, application logic, experiment/run coordination, data validation, evaluation harnesses, checkpoint/catalog management, and service integration.
-- **Python — model compatibility backend:** initially used only where needed to call the established Qwen/Transformers/PEFT training and inference ecosystem. This is a backend, not a second assistant or a replacement for Julia's application layer.
-- **C++ — optional optimization:** only for measured performance bottlenecks after profiling.
+See `configs/cpu-600m.toml` for the architecture target and `configs/g5-600m.toml` for the initial GPU-run profile.
 
-The Qwen3 model implementation and tensor execution are provided by its supported model runtime. We will not pretend that the pretrained Qwen checkpoint is being trained natively in Julia.
+- Parameters: approximately 600 million; verify exact count from the implemented architecture.
+- Device: CUDA GPU when available.
+- Micro-batch: 1.
+- Sequence length: 256 initially.
+- Gradient accumulation: 2.
+- Mixed precision: use a supported mode after validating numerical stability.
+- Checkpoint frequently and retain resumable optimizer state.
+- Measure peak GPU memory, host RAM, tokens/second, and validation loss before scaling sequence length or batch size.
 
-## First training strategy
+A g5.xlarge's 24 GiB GPU memory makes it a plausible starting point for a carefully optimized 600M run, not a guarantee. The model implementation, activation checkpointing, precision, optimizer state, and data pipeline determine actual memory use. Run a small memory/forward-backward test before committing to a long training session.
 
-1. Verify the exact model revision, license, runtime, GPU type, and available VRAM.
-2. Prepare a reviewed instruction dataset in a documented JSONL format. Keep training, validation, and test sets separate.
-3. Run a small QLoRA/LoRA smoke test and verify loss, gradients, adapter save/load, and a held-out evaluation.
-4. Train a Julia behavior adapter on carefully selected examples covering identity, helpfulness, coding assistance, tool-use formats, and refusal/approval boundaries.
-5. Evaluate the adapter against the untouched base model. Keep the base model and previous adapter available for rollback.
+## Architecture and language responsibilities
 
-**Hardware note:** Qwen's published 8B LoRA self-cognition example lists 22 GB of GPU memory. Treat that as a useful reference point, not a universal minimum. Actual needs depend on sequence length, batch size, precision, optimizer, and runtime. Free GPU sessions are not guaranteed to provide sufficient memory or continuous runtime. The earlier small CPU host (about 5.8 GiB RAM) is not a suitable QLoRA training machine for this model.
+### Julia — primary
 
-## Important separation of responsibilities
+Implement the decoder-only Transformer, model initialization, forward pass, loss, gradients/training loop, optimizer integration, checkpointing, tokenizer/data pipeline interfaces, evaluation, and later assistant orchestration.
 
-Fine-tuning teaches response patterns and preferred behavior. It is not a substitute for:
-- retrieval over Julia's approved documents and knowledge;
-- an explicit, permission-checked tool execution layer;
-- long-term memory with user controls;
-- authentication, privacy boundaries, audit logs, and approval gates.
+### Python — supporting only
 
-Those capabilities belong in Julia's application architecture. Do not train private conversations or personal files into the adapter by default.
+Use Python for corpus acquisition/inspection, dataset conversion, and external evaluation utilities where useful. It must not become the main model implementation.
 
-## Repository contents
+### C++ — optional
 
-- `docs/MODEL_STRATEGY.md` — model decision, adaptation plan, and language roles.
-- `docs/TRAINING_READINESS.md` — readiness and evaluation checklist for Qwen3-8B.
-- `docs/DATA_SOURCES.md` — source catalogue and dataset governance notes.
-- `configs/qwen3-8b.toml` — conservative first-run fine-tuning settings.
-- `python/train_qwen3_qlora.py` — QLoRA SFT backend with JSONL validation and adapter-only output.
-- `python/requirements.txt` — Python model-runtime dependencies.
-- `scripts/train_qwen3.jl` — Julia entry point that reads the TOML config and launches the backend.
-- `data/examples/julia_sft.example.jsonl` — one schema example only; not a useful training dataset.
-- `scripts/train_bigram.jl` and `scripts/generate_bigram.jl` — legacy random-init smoke-test only, unrelated to Qwen3-8B fine-tuning.
-- `configs/cpu-600m.toml` — legacy random-init target only; superseded by Qwen3-8B.
+Only add C++ kernels or native interfaces after profiling identifies a real bottleneck and a simpler Julia/CUDA.jl solution is insufficient.
 
-## Training setup
+## Training phases
 
-1. Create a Python environment with a compatible CUDA-enabled PyTorch build for your GPU.
-2. Install the backend packages: `python -m pip install -r python/requirements.txt` (install the correct PyTorch/CUDA build for the machine first if needed).
-3. Create `data/processed/julia_train.jsonl` and `data/processed/julia_validation.jsonl` using the message format shown in `data/examples/julia_sft.example.jsonl`. Keep a separate held-out test set.
-4. Run the data/hardware smoke test without loading model weights: `python python/train_qwen3_qlora.py --train data/processed/julia_train.jsonl --validation data/processed/julia_validation.jsonl --dry-run`.
-5. Once the GPU and dataset are ready, run from the repository root: `julia --project=. scripts/train_qwen3.jl`.
+1. **Model implementation:** build and test a small configurable Transformer in Julia, then scale the same verified implementation to the 600M configuration.
+2. **Pretraining:** train from random initialization on a licensed, curated text corpus using next-token prediction.
+3. **Instruction tuning:** after pretraining, teach Julia assistant response patterns using a separately curated dataset.
+4. **Evaluation:** test language quality, coding, reasoning, factuality, safety, and regression behavior.
+5. **Assistant services:** add retrieval, memory, tool permissions, authentication, and audit logging as separate application layers.
 
-The dry run checks JSONL structure only. It does not download Qwen, test CUDA kernels, train weights, or prove the full run fits. The first real run must be short and monitored.
+## Important reality checks
 
-## Data and release rules
+- The current character-level bigram trainer is only a pipeline smoke test. It is not a Transformer and does not train the 600M model.
+- The executable 600M Transformer training implementation is still to be built and tested.
+- Do not claim Julia has been trained until forward/backward/update, checkpoint save/reload, and held-out validation all succeed.
+- Do not provision paid cloud resources without checking price and obtaining explicit approval.
+- Do not use unrelated production servers for model training.
 
-1. Record the exact model revision, source license, dataset revision, and source provenance.
-2. Never put credentials or secrets in model data, prompts, logs, or Git.
-3. Exclude private conversations and personal files unless the user has explicitly approved the exact data and purpose.
-4. Freeze separate train/validation/test manifests and prevent source/document leakage.
-5. Test factuality, coding, Filipino/English/Taglish behavior, tool correctness, prompt injection resistance, privacy, and regressions.
-6. Never grant model output direct authority to send, delete, spend, publish, install, or change security settings. Require an independent permission and approval layer.
-7. Do not claim Julia has been fine-tuned until a real training run, adapter reload, and evaluation have succeeded.
+## Data governance
+
+1. Record source URL, publisher, revision, collection date, license, terms, and content hashes.
+2. Exclude private conversations, credentials, and personal files unless the exact use is explicitly approved.
+3. Normalize, deduplicate, inspect quality and language balance, and filter secrets/personal data.
+4. Split train/validation/test by source/document before chunking to avoid leakage.
+5. Keep large corpora and checkpoints outside Git; commit manifests and small test fixtures only.
+
+## Repository map
+
+- `configs/cpu-600m.toml` — model architecture and conservative baseline settings.
+- `configs/g5-600m.toml` — candidate AWS g5.xlarge GPU profile.
+- `docs/MODEL_STRATEGY.md` — final from-scratch 600M decision.
+- `docs/TRAINING_READINESS.md` — implementation, hardware, data, and training gates.
+- `docs/DATA_SOURCES.md` — dataset catalogue and governance.
+- `scripts/train_bigram.jl` — tiny random-init smoke test only; not the target model.
+- `scripts/generate_bigram.jl` — tiny baseline sampler only.
+- `python/train_qwen3_qlora.py`, `scripts/train_qwen3.jl`, and `configs/qwen3-8b.toml` — optional future Qwen experiment, not current training.
