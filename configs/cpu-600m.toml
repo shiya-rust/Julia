@@ -8,11 +8,13 @@ weights = "random_initialization"
 language = "Julia"
 
 [training]
-device = "cpu"
+device = "cuda_if_available_else_cpu"
 micro_batch_size = 1
 sequence_length = 256
 gradient_accumulation_steps = 2
+precision = "mixed_if_supported"
 checkpoint_every_steps = 100
+optimizer = "AdamW"
 seed = 1337
 
 # Important: reducing micro-batch lowers activation memory, not the memory
