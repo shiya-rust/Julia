@@ -1,54 +1,61 @@
 # Julia AI
 
-Julia is a from-scratch, Julia-first language-model project.
+Julia is a personalized AI assistant built around a pre-trained foundation model.
 
-## Current target
+## Current foundation model
 
-- Long-term initial architecture target: approximately **600M parameters**.
-- Weight initialization: random; no pretrained weights.
-- Main language: Julia. Python/C++ are optional support tools, not the model's primary implementation.
-- Planned 600M CPU settings: micro-batch 1, sequence length 256, gradient accumulation 2.
+- **Model:** [Qwen/Qwen3-8B](https://huggingface.co/Qwen/Qwen3-8B)
+- **Size:** approximately 8.2 billion parameters.
+- **License shown on the model card:** Apache-2.0. Re-check the model card and license before each redistribution or deployment.
+- **Context:** 32,768 tokens natively; longer context requires the documented YaRN configuration.
+- **Adaptation:** start with LoRA/QLoRA supervised fine-tuning. Keep the original foundation weights frozen and save Julia's learned adapter separately.
 
-**Important:** the current development environment previously reported about 5.8 GiB RAM and 3 CPU cores. That is not enough to assume a 600M training run will fit. Reducing micro-batch lowers activation memory, not the memory required for parameters, gradients, and optimizer states.
+This replaces the old plan to pretrain a randomly initialized 600M model. The old bigram trainer and 600M config remain only as historical pipeline experiments; they are **not** Julia's foundation model and must not be used as its fine-tuning pipeline.
 
-## First runnable milestone
+## Architecture and language roles
 
-This repository now includes a tiny character-level bigram model implemented in Julia using only standard libraries. It randomly initializes its trainable matrix and learns next-character statistics from the included small public-domain text sample. This is a **pipeline smoke test**, not the 600M Transformer and not evidence that Julia has been trained to assistant-level capability.
+- **Julia — primary project language:** assistant orchestration, application logic, experiment/run coordination, data validation, evaluation harnesses, checkpoint/catalog management, and service integration.
+- **Python — model compatibility backend:** initially used only where needed to call the established Qwen/Transformers/PEFT training and inference ecosystem. This is a backend, not a second assistant or a replacement for Julia's application layer.
+- **C++ — optional optimization:** only for measured performance bottlenecks after profiling.
 
-Install Julia 1.10 or newer, then from the repository root run:
+The Qwen3 model implementation and tensor execution are provided by its supported model runtime. We will not pretend that the pretrained Qwen checkpoint is being trained natively in Julia.
 
-```sh
-julia --project=. scripts/prepare_data.jl
-julia --project=. scripts/train_bigram.jl
-julia --project=. scripts/generate_bigram.jl
-```
+## First training strategy
 
-The baseline checkpoint is written to `checkpoints/bigram.jls`. You can change the run with environment variables, for example:
+1. Verify the exact model revision, license, runtime, GPU type, and available VRAM.
+2. Prepare a reviewed instruction dataset in a documented JSONL format. Keep training, validation, and test sets separate.
+3. Run a small QLoRA/LoRA smoke test and verify loss, gradients, adapter save/load, and a held-out evaluation.
+4. Train a Julia behavior adapter on carefully selected examples covering identity, helpfulness, coding assistance, tool-use formats, and refusal/approval boundaries.
+5. Evaluate the adapter against the untouched base model. Keep the base model and previous adapter available for rollback.
 
-```sh
-JULIA_AI_EPOCHS=50 JULIA_AI_LR=0.03 julia --project=. scripts/train_bigram.jl
-```
+**Hardware note:** Qwen's published 8B LoRA self-cognition example lists 22 GB of GPU memory. Treat that as a useful reference point, not a universal minimum. Actual needs depend on sequence length, batch size, precision, optimizer, and runtime. Free GPU sessions are not guaranteed to provide sufficient memory or continuous runtime. The earlier small CPU host (about 5.8 GiB RAM) is not a suitable QLoRA training machine for this model.
 
-## Included files
+## Important separation of responsibilities
 
-- `Project.toml` — Julia project and standard-library dependencies.
-- `scripts/prepare_data.jl` — Unicode normalization and line deduplication.
-- `scripts/train_bigram.jl` — randomly initialized baseline training loop.
-- `scripts/generate_bigram.jl` — sample generation from the saved baseline.
-- `configs/cpu-600m.toml` — the requested 600M target settings, clearly marked as a target rather than a tested run.
-- `data/raw/alice_sample.txt` — small Project Gutenberg public-domain starter excerpt.
-- `data/README.md` — dataset provenance and usage notes.
+Fine-tuning teaches response patterns and preferred behavior. It is not a substitute for:
+- retrieval over Julia's approved documents and knowledge;
+- an explicit, permission-checked tool execution layer;
+- long-term memory with user controls;
+- authentication, privacy boundaries, audit logs, and approval gates.
 
-## Data and safety rules
+Those capabilities belong in Julia's application architecture. Do not train private conversations or personal files into the adapter by default.
 
-1. Do not load pretrained model weights.
-2. Record source URL, license, collection date, version, filtering decisions, and SHA-256 hashes for every dataset shard.
-3. Do not put private conversations, credentials, or personal files into training by default.
-4. Keep train, validation, and test splits separate and prevent document leakage.
-5. Review each dataset's current license and terms before use. Public availability does not automatically grant unrestricted training or redistribution rights.
-6. Keep large datasets and checkpoints outside Git; store manifests, scripts, docs, and small test fixtures here.
-7. Do not claim training succeeded until forward, backward/update, checkpoint save, and reload have actually been tested.
+## Repository contents
 
-## Next milestone
+- `docs/MODEL_STRATEGY.md` — model decision, adaptation plan, and language roles.
+- `docs/TRAINING_READINESS.md` — readiness and evaluation checklist for Qwen3-8B.
+- `docs/DATA_SOURCES.md` — source catalogue and dataset governance notes.
+- `configs/qwen3-8b.toml` — conservative first-run fine-tuning settings.
+- `scripts/prepare_data.jl` — existing text-preparation utility; review/extend it for the chosen JSONL conversation schema before use.
+- `scripts/train_bigram.jl` and `scripts/generate_bigram.jl` — legacy random-init smoke-test only, unrelated to Qwen3-8B fine-tuning.
+- `configs/cpu-600m.toml` — legacy random-init target only; superseded by Qwen3-8B.
 
-Replace the character bigram smoke test with the Julia decoder-only Transformer, tokenizer, validation split, gradient accumulation, and memory profiling. The 600M architecture must remain the target; do not silently shrink it to fit a small host.
+## Data and release rules
+
+1. Record the exact model revision, source license, dataset revision, and source provenance.
+2. Never put credentials or secrets in model data, prompts, logs, or Git.
+3. Exclude private conversations and personal files unless the user has explicitly approved the exact data and purpose.
+4. Freeze separate train/validation/test manifests and prevent source/document leakage.
+5. Test factuality, coding, Filipino/English/Taglish behavior, tool correctness, prompt injection resistance, privacy, and regressions.
+6. Never grant model output direct authority to send, delete, spend, publish, install, or change security settings. Require an independent permission and approval layer.
+7. Do not claim Julia has been fine-tuned until a real training run, adapter reload, and evaluation have succeeded.
