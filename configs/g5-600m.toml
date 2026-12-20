@@ -1,0 +1,32 @@
+# Candidate AWS g5.xlarge profile for Julia-600M.
+# Confirm live instance availability, pricing, quotas, and exact hardware before launch.
+[instance]
+type = "g5.xlarge"
+expected_gpu = "NVIDIA A10G"
+expected_gpu_memory_gib = 24
+expected_vcpus = 4
+expected_system_memory_gib = 16
+
+[model]
+name = "Julia-600M"
+architecture = "decoder-only-transformer"
+target_parameters = 600000000
+weights = "random_initialization"
+implementation_language = "Julia"
+
+[training]
+device = "cuda"
+precision = "mixed"
+micro_batch_size = 1
+sequence_length = 256
+gradient_accumulation_steps = 2
+activation_checkpointing = true
+checkpoint_every_steps = 100
+seed = 1337
+optimizer = "AdamW"
+
+[limits]
+# Measure before a long run. This file is a starting profile, not a fit guarantee.
+require_memory_probe = true
+require_tiny_forward_backward_test = true
+do_not_scale_batch_without_measurement = true
