@@ -2,41 +2,47 @@
 
 Julia is a from-scratch language-model project whose goal is to become a personalized AI assistant.
 
-## Final initial model decision
+## Model roadmap
 
-- **Model:** Julia-600M, decoder-only Transformer.
-- **Initialization:** all model weights start from random initialization. No pretrained model weights.
-- **Training objective:** next-token prediction first; instruction tuning comes only after the base model has learned useful language patterns.
-- **Primary implementation:** Julia.
-- **Support languages:** Python for dataset preparation and optional utilities; C++ only for measured performance-critical kernels.
-- **Initial training host target:** AWS EC2 `g5.xlarge` (NVIDIA A10G, 24 GiB GPU memory, 4 vCPUs, 16 GiB system RAM), subject to region/quota availability and a measured memory test.
+The agreed growth path is **600M → 1B → 1.5B → 2B parameters**.
 
-This decision supersedes the Qwen3-8B fine-tuning experiment. Qwen-related files remain in the repository as an optional future experiment, but they are not part of the current Julia-600M training path.
+- **Current target:** Julia-600M, a randomly initialized decoder-only Transformer.
+- **Later milestones:** 1B, 1.5B, then 2B, only after the preceding model passes training and evaluation gates.
+- **No pretrained model weights** are used in the current plan.
+- **Julia is the primary implementation language.** Python is limited to supporting data utilities; C++ is optional only for measured bottlenecks.
 
-## Initial training configuration
+The Qwen3-8B experiment is deferred and is not part of the active training path.
 
-See `configs/cpu-600m.toml` for the architecture target and `configs/g5-600m.toml` for the initial GPU-run profile.
+## First model configuration
 
-- Parameters: approximately 600 million; verify exact count from the implemented architecture.
-- Device: CUDA GPU when available.
-- Micro-batch: 1.
-- Sequence length: 256 initially.
-- Gradient accumulation: 2.
-- Mixed precision: use a supported mode after validating numerical stability.
-- Checkpoint frequently and retain resumable optimizer state.
-- Measure peak GPU memory, host RAM, tokens/second, and validation loss before scaling sequence length or batch size.
+See `configs/cpu-600m.toml` for the target architecture and `configs/g5-600m.toml` for a candidate GPU profile.
 
-A g5.xlarge's 24 GiB GPU memory makes it a plausible starting point for a carefully optimized 600M run, not a guarantee. The model implementation, activation checkpointing, precision, optimizer state, and data pipeline determine actual memory use. Run a small memory/forward-backward test before committing to a long training session.
+- Decoder-only Transformer, approximately 592M parameters with the current proposed dimensions.
+- Hidden size 1,280; 28 layers; 20 attention heads; 32K vocabulary; standard 4× GELU MLP; tied token/output embeddings.
+- Random initialization and next-token prediction.
+- Start with micro-batch 1 and sequence length 256; increase only after memory and numerical tests.
+- Keep resumable model and optimizer checkpoints.
+
+The parameter count is an architectural estimate until the model implementation reports and tests the exact count.
+
+## How we will grow Julia
+
+1. **600M:** implement the complete model, train it, validate checkpoints, and establish a reliable data/training pipeline.
+2. **1B:** expand the architecture using a tested weight-transfer method, or train a separate 1B model if expansion is not stable.
+3. **1.5B:** repeat only after the 1B model has passed the same gates.
+4. **2B:** final planned scale-up; requires a fresh hardware and budget review.
+
+Changing hidden size or layer count does not automatically preserve what the smaller model learned. Each expansion must be tested against the previous model. If a safe weight-transfer method cannot be validated, we will train the larger stage independently rather than pretend the weights transferred correctly.
 
 ## Architecture and language responsibilities
 
 ### Julia — primary
 
-Implement the decoder-only Transformer, model initialization, forward pass, loss, gradients/training loop, optimizer integration, checkpointing, tokenizer/data pipeline interfaces, evaluation, and later assistant orchestration.
+Implement the Transformer, initialization, forward pass, loss, gradients/training loop, optimizer integration, checkpointing, tokenizer/data interfaces, evaluation, and later assistant orchestration.
 
 ### Python — supporting only
 
-Use Python for corpus acquisition/inspection, dataset conversion, and external evaluation utilities where useful. It must not become the main model implementation.
+Use Python for corpus acquisition/inspection, dataset conversion, and selected external evaluation utilities. It must not become the main model implementation.
 
 ### C++ — optional
 
@@ -44,19 +50,24 @@ Only add C++ kernels or native interfaces after profiling identifies a real bott
 
 ## Training phases
 
-1. **Model implementation:** build and test a small configurable Transformer in Julia, then scale the same verified implementation to the 600M configuration.
-2. **Pretraining:** train from random initialization on a licensed, curated text corpus using next-token prediction.
-3. **Instruction tuning:** after pretraining, teach Julia assistant response patterns using a separately curated dataset.
+1. **Implementation:** test a tiny configurable Transformer before scaling to 600M.
+2. **Pretraining:** train from random initialization on a reviewed, licensed corpus using next-token prediction.
+3. **Instruction tuning:** after pretraining, use a separate reviewed instruction dataset.
 4. **Evaluation:** test language quality, coding, reasoning, factuality, safety, and regression behavior.
 5. **Assistant services:** add retrieval, memory, tool permissions, authentication, and audit logging as separate application layers.
 
 ## Important reality checks
 
-- The current character-level bigram trainer is only a pipeline smoke test. It is not a Transformer and does not train the 600M model.
+- The existing character-level bigram trainer is only a pipeline smoke test. It is not a Transformer and does not train the 600M model.
 - The executable 600M Transformer training implementation is still to be built and tested.
 - Do not claim Julia has been trained until forward/backward/update, checkpoint save/reload, and held-out validation all succeed.
+- A 600M model trained from scratch will not initially match a mature, instruction-tuned commercial assistant.
 - Do not provision paid cloud resources without checking price and obtaining explicit approval.
 - Do not use unrelated production servers for model training.
+
+## Training resources
+
+See [docs/TRAINING_RESOURCES.md](docs/TRAINING_RESOURCES.md) for the Julia learning stack, GPU guides, data sources, training stages, and evaluation checklist. See [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) for dataset terms and provenance requirements.
 
 ## Data governance
 
@@ -68,11 +79,12 @@ Only add C++ kernels or native interfaces after profiling identifies a real bott
 
 ## Repository map
 
-- `configs/cpu-600m.toml` — model architecture and conservative baseline settings.
-- `configs/g5-600m.toml` — candidate AWS g5.xlarge GPU profile.
-- `docs/MODEL_STRATEGY.md` — final from-scratch 600M decision.
+- `configs/cpu-600m.toml` — 600M target architecture and baseline settings.
+- `configs/g5-600m.toml` — candidate GPU profile.
+- `docs/TRAINING_RESOURCES.md` — curated training and learning resources.
+- `docs/MODEL_STRATEGY.md` — model-growth strategy.
 - `docs/TRAINING_READINESS.md` — implementation, hardware, data, and training gates.
 - `docs/DATA_SOURCES.md` — dataset catalogue and governance.
 - `scripts/train_bigram.jl` — tiny random-init smoke test only; not the target model.
 - `scripts/generate_bigram.jl` — tiny baseline sampler only.
-- `python/train_qwen3_qlora.py`, `scripts/train_qwen3.jl`, and `configs/qwen3-8b.toml` — optional future Qwen experiment, not current training.
+- Qwen-related files — optional future experiment, not the current training path.
