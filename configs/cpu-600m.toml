@@ -1,0 +1,20 @@
+# Target architecture remains approximately 600M parameters.
+# This file is a target specification, not a claim that this host can train it.
+[model]
+name = "Julia-600M"
+architecture = "decoder-only-transformer"
+target_parameters = 600000000
+weights = "random_initialization"
+language = "Julia"
+
+[training]
+device = "cpu"
+micro_batch_size = 1
+sequence_length = 256
+gradient_accumulation_steps = 2
+checkpoint_every_steps = 100
+seed = 1337
+
+# Important: reducing micro-batch lowers activation memory, not the memory
+# needed for parameters, gradients, and optimizer states. Full 600M training
+# needs a host with substantially more RAM than a ~6 GiB environment.
