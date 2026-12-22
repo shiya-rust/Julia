@@ -11,6 +11,9 @@ end
 
 Base.@kwdef struct TrainingConfig
     data_path::String = "data/prepared/train.txt"
+    validation_data_path::String = "data/prepared/validation.txt"
+    validation_every_steps::Int = 100
+    validation_batches::Int = 8
     checkpoint_dir::String = "checkpoints"
     steps::Int = 1000
     sequence_length::Int = 256
@@ -41,6 +44,9 @@ function load_config(path::AbstractString)
         tie_embeddings=get(m, "tie_embeddings", true))
     training = TrainingConfig(
         data_path=get(t, "data_path", "data/prepared/train.txt"),
+        validation_data_path=get(t, "validation_data_path", "data/prepared/validation.txt"),
+        validation_every_steps=get(t, "validation_every_steps", 100),
+        validation_batches=get(t, "validation_batches", 8),
         checkpoint_dir=get(t, "checkpoint_dir", "checkpoints"),
         steps=get(t, "steps", 1000),
         sequence_length=get(t, "sequence_length", 256),
@@ -53,7 +59,8 @@ function load_config(path::AbstractString)
         error("hidden_size must be divisible by num_attention_heads")
     all(>(0), (model.vocab_size, model.hidden_size, model.num_layers,
         model.num_attention_heads, model.intermediate_size, training.steps,
-        training.sequence_length, training.checkpoint_every_steps)) ||
+        training.sequence_length, training.checkpoint_every_steps,
+        training.validation_every_steps, training.validation_batches)) ||
         error("Model dimensions and training counts must be positive")
     training.learning_rate > 0 || error("learning_rate must be positive")
     RunConfig(model, training)
