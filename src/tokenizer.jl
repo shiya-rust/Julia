@@ -30,6 +30,7 @@ function decode(tok::Tokenizer, ids)
 end
 
 function save_tokenizer(path::AbstractString, tok::Tokenizer)
+    mkpath(dirname(path))
     open(path, "w") do io
         serialize(io, tok)
     end
