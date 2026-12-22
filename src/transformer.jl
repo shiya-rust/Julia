@@ -43,6 +43,22 @@ function rmsnorm(x, scale)
     x ./ sqrt.(sum(abs2, x; dims=1) ./ size(x,1) .+ 1f-5) .* reshape(scale, :, 1)
 end
 
+function apply_rope(x, heads)
+    head_dim = div(size(x, 1), heads)
+    iseven(head_dim) || error("Rotary attention requires an even head dimension")
+    half = div(head_dim, 2)
+    columns = [vcat([begin
+        rows = (head * head_dim + 1):((head + 1) * head_dim)
+        part = x[rows, t]
+        angle = Float32.(0:half-1) .* (-2f0 * log(10000f0) / head_dim) .* (t - 1)
+        c, s = cos.(angle), sin.(angle)
+        even, odd = part[1:2:end], part[2:2:end]
+        vec(permutedims(hcat(even .* c .- odd .* s,
+                             even .* s .+ odd .* c)))
+    end for head in 0:heads-1]...) for t in 1:size(x, 2)]
+    hcat(columns...)
+end
+
 function gelu(x)
     0.5f0 .* x .* (1f0 .+ tanh.(0.79788456f0 .* (x .+ 0.044715f0 .* x.^3)))
 end
@@ -51,7 +67,7 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
     h = m.embedding[:, Int.(ids)]
     for b in m.blocks
         x = rmsnorm(h, ones(Float32, size(h,1)))
-        q, k, v = b.q(x), b.k(x), b.v(x)
+        q, k, v = apply_rope(b.q(x), b.heads), apply_rope(b.k(x), b.heads), b.v(x)
         # Causal attention, reference path. No key/value cache in training.
         n, d = size(q,2), div(size(q,1), b.heads)
         columns = [vcat([begin
