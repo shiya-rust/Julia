@@ -54,14 +54,14 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
         q, k, v = b.q(x), b.k(x), b.v(x)
         # Causal attention, reference path. No key/value cache in training.
         n, d = size(q,2), div(size(q,1), b.heads)
-        attended = similar(q)
-        for head in 0:b.heads-1, t in 1:n
+        columns = [vcat([begin
             rows = (head*d+1):((head+1)*d)
             scores = vec(transpose(q[rows,t]) * k[rows,1:t]) ./ sqrt(Float32(d))
             weights = exp.(scores .- maximum(scores))
-            weights ./= sum(weights)
-            attended[rows,t] = v[rows,1:t] * weights
-        end
+            weights ./ sum(weights)
+            v[rows,1:t] * weights
+        end for head in 0:b.heads-1]...) for t in 1:n]
+        attended = hcat(columns...)
         h = h .+ b.out(attended)
         h = h .+ b.down(gelu.(b.up(rmsnorm(h, ones(Float32,size(h,1))))))
     end
