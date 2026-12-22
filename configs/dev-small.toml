@@ -1,0 +1,20 @@
+[model]
+name = "Julia-dev"
+vocab_size = 256
+hidden_size = 64
+num_layers = 2
+num_attention_heads = 4
+intermediate_size = 128
+target_parameters = 1000000
+tie_embeddings = true
+
+[training]
+data_path = "data/prepared/train.txt"
+checkpoint_dir = "checkpoints/dev"
+steps = 20
+sequence_length = 16
+learning_rate = 0.0003
+weight_decay = 0.01
+gradient_clip = 1.0
+checkpoint_every_steps = 10
+seed = 1337
