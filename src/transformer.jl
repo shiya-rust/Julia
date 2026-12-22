@@ -25,10 +25,9 @@ struct Transformer
     embedding::Matrix{Float32}
     blocks::Vector{Block}
     final_norm_scale::Vector{Float32}
-    lm_head::Linear
     config::ModelConfig
 end
-Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale, lm_head)
+Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale)
 
 function Transformer(c::ModelConfig; seed::Int=1337)
     Random.seed!(seed)
@@ -37,7 +36,7 @@ function Transformer(c::ModelConfig; seed::Int=1337)
                     Linear(h,c.intermediate_size), Linear(c.intermediate_size,h),
                     c.num_attention_heads) for _ in 1:c.num_layers]
     Transformer(randn(Float32,h,v) .* sqrt(1f0/h), blocks,
-                ones(Float32,h), Linear(h,v), c)
+                ones(Float32,h), c)
 end
 
 function rmsnorm(x, scale)
@@ -66,7 +65,7 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
         h = h .+ b.out(attended)
         h = h .+ b.down(gelu.(b.up(rmsnorm(h, ones(Float32,size(h,1))))))
     end
-    m.lm_head(rmsnorm(h, m.final_norm_scale))
+    transpose(m.embedding) * rmsnorm(h, m.final_norm_scale)
 end
 
 function parameter_count(m::Transformer)
@@ -74,5 +73,5 @@ function parameter_count(m::Transformer)
     for b in m.blocks, l in (b.q,b.k,b.v,b.out,b.up,b.down)
         n += length(l.weight) + length(l.bias)
     end
-    n + length(m.lm_head.weight) + length(m.lm_head.bias)
+    n
 end
