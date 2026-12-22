@@ -19,4 +19,15 @@ using Test, JuliaAI
     model = Transformer(cfg)
     @test size(model([1,2,3])) == (16,3)
     @test parameter_count(model) > 0
+
+    mktempdir() do dir
+        train_cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=2,
+                                   checkpoint_every_steps=1, learning_rate=1e-3)
+        ids = repeat([tok.vocab["alpha"], tok.vocab["beta"], tok.vocab["gamma"]], 5)
+        trained = train!(model, ids, train_cfg; tokenizer=tok)
+        saved = load_checkpoint(joinpath(dir, "latest.jls"))
+        @test saved.step == 1
+        @test saved.tokenizer.vocab == tok.vocab
+        @test size(trained([1,2])) == (16,2)
+    end
 end
