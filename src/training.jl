@@ -32,7 +32,7 @@ function train!(model, ids, cfg::TrainingConfig;
         model = saved.model
         state = saved.optimizer
         step = saved.step
-        best_validation_loss = get(saved.metadata, "best_validation_loss", Inf)
+        best_validation_loss = hasproperty(saved, :metadata) && saved.metadata isa AbstractDict ? get(saved.metadata, "best_validation_loss", Inf) : Inf
     end
     length(ids) > cfg.sequence_length + 1 ||
         error("Not enough tokenized data for configured sequence length")
