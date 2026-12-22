@@ -10,6 +10,9 @@ tie_embeddings = true
 
 [training]
 data_path = "data/prepared/train.txt"
+validation_data_path = "data/prepared/validation.txt"
+validation_every_steps = 5
+validation_batches = 2
 checkpoint_dir = "checkpoints/dev"
 steps = 20
 sequence_length = 16
