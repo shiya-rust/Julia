@@ -1,0 +1,21 @@
+#!/usr/bin/env julia
+using JuliaAI
+
+length(ARGS) == 2 || error("Usage: julia --project=. scripts/evaluate.jl CHECKPOINT.jls TEXT_FILE")
+saved = load_checkpoint(ARGS[1])
+text = strip(read(ARGS[2], String))
+ids = encode(saved.tokenizer, text)
+length(ids) > 1 || error("Evaluation text must contain at least two tokens")
+total = 0.0
+count = 0
+for i in 1:length(ids)-1
+    logits = saved.model(ids[1:i])
+    column = logits[:,end]
+    mx = maximum(column)
+    total += log(sum(exp.(column .- mx))) + mx - column[ids[i+1]]
+    count += 1
+end
+nll = total / count
+println("tokens=$count")
+println("loss=$nll")
+println("perplexity=$(exp(nll))")
