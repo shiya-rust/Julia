@@ -22,12 +22,15 @@ using Test, JuliaAI
 
     mktempdir() do dir
         train_cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=2,
-                                   checkpoint_every_steps=1, learning_rate=1e-3)
+                                   checkpoint_every_steps=1, validation_every_steps=1,
+                                   validation_batches=1, learning_rate=1e-3)
         ids = repeat([tok.vocab["alpha"], tok.vocab["beta"], tok.vocab["gamma"]], 5)
-        trained = train!(model, ids, train_cfg; tokenizer=tok)
+        trained = train!(model, ids, train_cfg; tokenizer=tok, validation_ids=ids)
         saved = load_checkpoint(joinpath(dir, "latest.jls"))
         @test saved.step == 1
         @test saved.tokenizer.vocab == tok.vocab
+        @test isfile(joinpath(dir, "best.jls"))
+        @test isfinite(saved.metadata["best_validation_loss"])
         @test size(trained([1,2])) == (16,2)
     end
 end
