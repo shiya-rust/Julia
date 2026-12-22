@@ -1,16 +1,15 @@
 # A deliberately small, transparent reference implementation. It is useful for
 # correctness tests; the 600M profile needs optimized fused attention and
 # GPU-aware batching before any serious pretraining run.
-Flux.@layer Linear
 struct Linear
     weight::Matrix{Float32}
     bias::Vector{Float32}
 end
+Flux.@layer Linear
 Linear(input::Int, output::Int) =
     Linear(randn(Float32, output, input) .* sqrt(2f0/input), zeros(Float32, output))
 (l::Linear)(x) = l.weight * x .+ l.bias
 
-Flux.@layer Block
 struct Block
     q::Linear
     k::Linear
@@ -20,8 +19,9 @@ struct Block
     down::Linear
     heads::Int
 end
+Flux.@layer Block
 
-Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale, lm_head)
+struct Transformer trainable=(embedding, blocks, final_norm_scale, lm_head)
 struct Transformer
     embedding::Matrix{Float32}
     blocks::Vector{Block}
@@ -29,6 +29,7 @@ struct Transformer
     lm_head::Linear
     config::ModelConfig
 end
+Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale, lm_head)
 
 function Transformer(c::ModelConfig; seed::Int=1337)
     Random.seed!(seed)
