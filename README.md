@@ -59,7 +59,7 @@ Only add C++ kernels or native interfaces after profiling identifies a real bott
 ## Important reality checks
 
 - The existing character-level bigram trainer is only a pipeline smoke test. It is not a Transformer and does not train the 600M model.
-- The executable 600M Transformer training implementation is still to be built and tested.
+- A first reference Transformer and CPU training loop now exist on `implementation/600m-core`. They are correctness-oriented and must pass CI plus an end-to-end tiny training/checkpoint/resume/validation run before being treated as usable. GPU execution and 600M-scale performance are not implemented or verified yet.
 - Do not claim Julia has been trained until forward/backward/update, checkpoint save/reload, and held-out validation all succeed.
 - A 600M model trained from scratch will not initially match a mature, instruction-tuned commercial assistant.
 - Do not provision paid cloud resources without checking price and obtaining explicit approval.
@@ -87,4 +87,34 @@ See [docs/TRAINING_RESOURCES.md](docs/TRAINING_RESOURCES.md) for the Julia learn
 - `docs/DATA_SOURCES.md` — dataset catalogue and governance.
 - `scripts/train_bigram.jl` — tiny random-init smoke test only; not the target model.
 - `scripts/generate_bigram.jl` — tiny baseline sampler only.
+- `src/` — reference Transformer, tokenizer, corpus helpers, training loop, and checkpointing on the implementation branch.
+- `scripts/prepare_corpus.jl` — deterministic document-level train/validation/test split and source manifest.
+- `scripts/train.jl` — reference CPU training entry point.
+- `scripts/evaluate.jl` — held-out next-token loss/perplexity.
 - Qwen-related files — optional future experiment, not the current training path.
+
+
+## Current implementation branch
+
+The active implementation work is on [implementation/600m-core](https://github.com/shiya-dev/Julia/tree/implementation/600m-core), not merged into `main`.
+
+The reference model includes rotary positional embeddings, causal attention, tied embeddings, AdamW, gradient clipping, and checkpoint serialization. The tokenizer is currently a whitespace baseline, and the model path is CPU-only. Do not use the 600M profile for a real run until GPU support, efficient attention/batching, tokenizer quality, memory measurement, and all CI/end-to-end gates are complete.
+
+### Tiny CPU validation workflow
+
+1. Install Julia 1.10 and instantiate the project:
+   ```bash
+   julia --project=. -e 'using Pkg; Pkg.instantiate()'
+   ```
+2. Prepare a reviewed set of permitted text documents:
+   ```bash
+   julia scripts/prepare_corpus.jl data/raw data/prepared
+   ```
+3. Set `data_path` in `configs/dev-small.toml` to `data/prepared/train.txt`.
+4. Run a tiny test:
+   ```bash
+   julia --project=. scripts/train.jl configs/dev-small.toml
+   julia --project=. scripts/evaluate.jl checkpoints/dev/latest.jls data/prepared/validation.txt
+   ```
+
+The current training script is an early reference implementation. The command sequence is subject to CI and local end-to-end verification; it is not a 600M training recipe.
