@@ -4,14 +4,16 @@ using JuliaAI
 length(ARGS) >= 1 || error("Usage: julia --project=. scripts/train.jl CONFIG.toml [--resume CHECKPOINT]")
 (length(ARGS) == 1 || (length(ARGS) == 3 && ARGS[2] == "--resume")) || error("Invalid arguments")
 config_path = ARGS[1]
-resume = nothing
-if length(ARGS) >= 3 && ARGS[2] == "--resume"
-    resume = ARGS[3]
-end
+resume = length(ARGS) == 3 ? ARGS[3] : nothing
 cfg = load_config(config_path)
 text = load_corpus(cfg.training.data_path)
 tokenizer = resume === nothing ? train_tokenizer(text; vocab_size=cfg.model.vocab_size) : load_checkpoint(resume).tokenizer
 ids = encode(tokenizer, text; add_bos=true, add_eos=true)
+validation_ids = isfile(cfg.training.validation_data_path) ?
+    encode(tokenizer, load_corpus(cfg.training.validation_data_path); add_bos=true, add_eos=true) : nothing
+if validation_ids === nothing
+    @warn "Validation file not found; training without periodic validation" path=cfg.training.validation_data_path
+end
+println("Initialized $(cfg.model.name): $(parameter_count(Transformer(cfg.model; seed=cfg.training.seed))) parameters")
 model = Transformer(cfg.model; seed=cfg.training.seed)
-println("Initialized $(cfg.model.name): $(parameter_count(model)) parameters")
-train!(model, ids, cfg.training; tokenizer=tokenizer, resume=resume)
+train!(model, ids, cfg.training; tokenizer=tokenizer, resume=resume, validation_ids=validation_ids)
