@@ -12,7 +12,8 @@ end
 
 function train!(model::Transformer, ids, cfg::TrainingConfig; tokenizer=nothing, resume=nothing)
     rng = MersenneTwister(cfg.seed)
-    opt = Optimisers.AdamW(cfg.learning_rate; lambda=cfg.weight_decay)
+    opt = Optimisers.OptimiserChain(Optimisers.ClipGrad(cfg.gradient_clip),
+        Optimisers.AdamW(cfg.learning_rate, (0.9, 0.999), cfg.weight_decay))
     state = Optimisers.setup(opt, model)
     step = 0
     if resume !== nothing
