@@ -1,0 +1,6 @@
+/data/raw/*
+/data/prepared/*
+/checkpoints/
+/.julia/
+*.jls
+*.tmp
