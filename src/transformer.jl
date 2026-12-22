@@ -8,7 +8,7 @@ end
 Flux.@layer Linear
 Linear(input::Int, output::Int) =
     Linear(randn(Float32, output, input) .* sqrt(2f0/input), zeros(Float32, output))
-(l::Linear)(x) = l.weight * x .+ l.bias
+(l::Linear)(x) = l.weight * x .+ reshape(l.bias, :, 1)
 
 struct Block
     q::Linear
@@ -21,7 +21,6 @@ struct Block
 end
 Flux.@layer Block
 
-struct Transformer trainable=(embedding, blocks, final_norm_scale, lm_head)
 struct Transformer
     embedding::Matrix{Float32}
     blocks::Vector{Block}
@@ -42,7 +41,7 @@ function Transformer(c::ModelConfig; seed::Int=1337)
 end
 
 function rmsnorm(x, scale)
-    x ./ sqrt.(sum(abs2, x; dims=1) ./ size(x,1) .+ 1f-5) .* scale
+    x ./ sqrt.(sum(abs2, x; dims=1) ./ size(x,1) .+ 1f-5) .* reshape(scale, :, 1)
 end
 
 function gelu(x)
