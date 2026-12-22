@@ -18,16 +18,17 @@ function evaluate_loss(model, ids, sequence_length::Int; batches::Int=8)
     sum(losses) / length(losses)
 end
 
-function train!(model::Transformer, ids, cfg::TrainingConfig;
+function train!(model, ids, cfg::TrainingConfig;
                 tokenizer=nothing, resume=nothing, validation_ids=nothing)
     rng = MersenneTwister(cfg.seed)
     opt = Optimisers.OptimiserChain(Optimisers.ClipGrad(cfg.gradient_clip),
         Optimisers.AdamW(cfg.learning_rate, (0.9, 0.999), cfg.weight_decay))
-    state = Optimisers.setup(opt, model)
     step = 0
     best_validation_loss = Inf
-    if resume !== nothing
-        saved = load_checkpoint(resume)
+    if resume === nothing
+        state = Optimisers.setup(opt, model)
+    else
+        saved = resume isa AbstractString ? load_checkpoint(resume) : resume
         model = saved.model
         state = saved.optimizer
         step = saved.step
