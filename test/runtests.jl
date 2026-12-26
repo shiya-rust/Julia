@@ -14,6 +14,12 @@ using Test, JuliaAI, Flux
     @test encode(tok, "alpha beta") == [tok.vocab["alpha"], tok.vocab["beta"]]
     @test decode(tok, encode(tok, "alpha beta")) == "alpha beta"
     @test haskey(tok.vocab, "<|assistant|>")
+    byte_tok = train_tokenizer("known word"; vocab_size=512)
+    byte_ids = encode(byte_tok, "known 🧪 unseenword")
+    @test all(!=(byte_tok.unk_id), byte_ids)
+    @test decode(byte_tok, byte_ids) == "known 🧪 unseenword"
+    @test haskey(byte_tok.vocab, "<0xF0>")
+    @test_throws ErrorException train_tokenizer("text"; vocab_size=7)
     mktemp() do path, io
         close(io)
         save_tokenizer(path, tok)
