@@ -1,6 +1,6 @@
 # Implementation status
 
-This document describes code on the implementation/600m-core branch. Implementation does not imply tests have passed.
+This document describes code on the data/instruction-corpus-v2 branch. Implementation does not imply tests have passed.
 
 ## Implemented code
 
@@ -10,6 +10,8 @@ This document describes code on the implementation/600m-core branch. Implementat
 - Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
 - 25 synthetic training and 11 held-out validation instruction JSONL examples, including Taglish and Filipino command, safety, and verification cases.
+- Provenance-aware importer for the Apache-2.0 Filipino/English `jpaulpoliquit/ph-sft-ai-authored-v1` instruction seed; filters publisher quality bucket A, clean contamination verdict, and configurable judge-score threshold; preserves row provenance and language metadata; deduplicates and produces train/validation/test splits plus an import report.
+- Corpus source policy and quality-gate documentation in `data/instructions/SOURCES.md`; CI now imports and validates the external seed and all three splits before running Julia tests.
 - Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, key syntax/size validation, and expanded credential-like key rejection.
 - Tool risk classes, permission gate, structured JSON proposal parser, strict tool-name and allowed/required argument-name checks, and explicit confirmation decision for consequential actions.
 - CPU capability probe and memory estimate that accounts for tied versus untied embeddings.
@@ -19,7 +21,9 @@ This document describes code on the implementation/600m-core branch. Implementat
 
 ## Not yet implemented or verified
 
-- New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
+- New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The new corpus importer and CI integration have not yet completed a successful Actions run.
+- The external dataset has not yet been downloaded/imported in a successful CI run. The importer defaults to mutable `main`; reproducible training releases must pass an immutable dataset revision.
+- The Filipino seed is publisher-described as AI-authored and heuristic-scored. Automated filtering is not independent human review; the seed is a bootstrap corpus, not a complete production dataset.
 - No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
 - The tokenizer is still word-level rather than BPE/Unigram subword tokenization. UTF-8 byte fallback prevents unknown words for the standard 1M vocabulary profile, but increases sequence length and is not yet benchmarked.
