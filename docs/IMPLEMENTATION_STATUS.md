@@ -7,7 +7,7 @@ This document describes code on the data/instruction-corpus-v2 branch. Implement
 - Julia package entry point and TOML configuration loader.
 - Deterministic word-level tokenizer with reserved chat-role markers and UTF-8 byte fallback for out-of-vocabulary words when the configured vocabulary has at least 264 slots.
 - Text corpus loading and next-token window helper.
-- Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
+- Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, resume, autoregressive sampling, and a checkpoint chat CLI.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
 - 25 synthetic training and 11 held-out validation instruction JSONL examples, including Taglish and Filipino command, safety, and verification cases.
 - Provenance-aware importer for the Apache-2.0 Filipino/English `jpaulpoliquit/ph-sft-ai-authored-v1` instruction seed; filters publisher quality bucket A, clean contamination verdict, and configurable judge-score threshold; preserves row provenance and language metadata; deduplicates and produces train/validation/test splits plus an import report.
@@ -21,7 +21,7 @@ This document describes code on the data/instruction-corpus-v2 branch. Implement
 
 ## Not yet implemented or verified
 
-- New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The new corpus importer and CI integration have not yet completed a successful Actions run.
+- New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, bounded autoregressive generation, instruction-window context bounds, confirmation state, invalid model dimensions, invalid training settings, and memory-estimate differences. The new corpus importer and CI integration have not yet completed a successful Actions run.
 - The external dataset has not yet been downloaded/imported in a successful CI run. The importer defaults to mutable `main`; reproducible training releases must pass an immutable dataset revision.
 - The Filipino seed is publisher-described as AI-authored and heuristic-scored. Automated filtering is not independent human review; the seed is a bootstrap corpus, not a complete production dataset.
 - No dependency installation or end-to-end training has been run as part of these changes.
@@ -33,7 +33,7 @@ This document describes code on the data/instruction-corpus-v2 branch. Implement
 - Tool policy parses and authorizes proposals but does not execute actions and is not a security sandbox.
 - Persistent Julia memory is plain TOML, not encrypted.
 - Android app does not connect to Julia inference, terminal tools, accessibility, Messenger, or Discord. Preference storage remains plaintext SharedPreferences; key-name filtering cannot detect secrets stored under ordinary names. Gradle files are present, but the app has not been built or tested on a phone.
-- No production task planner, tool executor, audit service, or end-to-end verification loop exists.
+- No production task planner, tool executor, audit service, authenticated inference service, or end-to-end verification loop exists.
 
 ## Product decisions
 
