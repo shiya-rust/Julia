@@ -112,7 +112,20 @@ end
         @test saved.step == 1
         @test saved.metadata["stage"] == "instruction"
         @test isfile(joinpath(dir, "best-instructions.jls"))
+        @test saved.optimizer !== nothing
         @test size(trained([tok.vocab["hello"]])) == (16,1)
+
+        resumed_cfg = TrainingConfig(checkpoint_dir=dir, steps=2, sequence_length=8,
+            checkpoint_every_steps=1, validation_every_steps=1,
+            validation_batches=1, learning_rate=1e-3)
+        resumed = train_instructions!(trained, tok, [record], resumed_cfg;
+            validation_records=[validation_record],
+            resume=joinpath(dir, "latest-instructions.jls"))
+        resumed_checkpoint = load_checkpoint(joinpath(dir, "latest-instructions.jls"))
+        @test resumed_checkpoint.step == 2
+        @test resumed_checkpoint.optimizer !== nothing
+        @test resumed_checkpoint.metadata["stage"] == "instruction"
+        @test all(isfinite, resumed([tok.vocab["hello"]]))
     end
 
     starter = normpath(joinpath(@__DIR__, "..", "data", "instructions", "train.jsonl"))
