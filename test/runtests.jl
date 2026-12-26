@@ -4,10 +4,11 @@ using Test, JuliaAI, Flux
     # RoPE must rotate adjacent even/odd coordinates without reordering them.
     input = reshape(Float32[1, 2, 3, 4], 4, 1)
     @test JuliaAI.apply_rope(input, 1) == input
-    rotated = JuliaAI.apply_rope(hcat(input, input), 1)
-    @test rotated[:, 1] == input[:, 1]
-    @test rotated[:, 2] != input[:, 2]
-    @test_throws ErrorException JuliaAI.apply_rope(zeros(Float32, 6, 2), 1)
+    rotated_input = hcat(input[:,1], input[:,1])
+    rotated = JuliaAI.apply_rope(rotated_input, 1)
+    @test rotated[:, 1] == rotated_input[:, 1]
+    @test rotated[:, 2] != rotated_input[:, 2]
+    @test_throws ErrorException JuliaAI.apply_rope(zeros(Float32, 6, 2), 2)
 
     text = "alpha beta alpha gamma"
     tok = train_tokenizer(text; vocab_size=16)
