@@ -9,7 +9,7 @@ files = sort([joinpath(root, f) for (root, _, names) in walkdir(raw_dir) for f i
 isempty(files) && error("No input files found in $raw_dir")
 
 seen = Set{String}()
-splits = Dict("train"=>String[], "validation"=>String[], "test"=>String[])
+documents = Tuple{String,String}[]
 sources = Any[]
 for path in files
     raw = read(path, String)
@@ -21,13 +21,26 @@ for path in files
         digest = bytes2hex(sha256(codeunits(normalized)))
         digest in seen && continue
         push!(seen, digest)
-        bucket = mod(parse(UInt, digest[1:8]; base=16), UInt(100))
-        name = bucket < 90 ? "train" : bucket < 95 ? "validation" : "test"
-        push!(splits[name], normalized)
+        push!(documents, (digest, normalized))
         accepted += 1
     end
     push!(sources, Dict("path"=>relpath(path, raw_dir),
         "sha256"=>bytes2hex(sha256(read(path))), "unique_documents"=>accepted))
+end
+
+# Rank documents by stable content hash. Keep at least one document in each
+# holdout for tiny smoke corpora; fail rather than silently emit empty splits.
+sort!(documents; by=first)
+count_documents = length(documents)
+count_documents >= 3 || error("Need at least three unique paragraphs to create train/validation/test splits; found $count_documents")
+test_count = max(1, floor(Int, count_documents * 0.05))
+validation_count = max(1, floor(Int, count_documents * 0.05))
+train_count = count_documents - validation_count - test_count
+train_count > 0 || error("Not enough unique paragraphs after reserving validation and test splits")
+for (index, (_, doc)) in enumerate(documents)
+    split = index <= train_count ? "train" :
+            index <= train_count + validation_count ? "validation" : "test"
+    push!(splits[split], doc)
 end
 
 mkpath(out_dir)
@@ -38,7 +51,8 @@ for name in ("train", "validation", "test")
         end
     end
 end
-manifest = Dict("format_version"=>1, "split_policy"=>"stable SHA-256 bucket 90/5/5",
+manifest = Dict("format_version"=>1,
+    "split_policy"=>"stable SHA-256 rank with 90/5/5 targets and minimum one document per split",
     "deduplication"=>"SHA-256 of normalized paragraph", "sources"=>sources,
     "document_counts"=>Dict(k=>length(v) for (k,v) in splits))
 open(joinpath(out_dir, "manifest.toml"), "w") do io
