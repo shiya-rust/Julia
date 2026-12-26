@@ -3,6 +3,7 @@ package com.julia.assistant
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.Button
 import android.widget.EditText
@@ -22,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var memoryKey: EditText
     private lateinit var memoryValue: EditText
     private lateinit var memoryList: TextView
+    private lateinit var observationPreview: TextView
 
     private val memoryVault by lazy { LocalMemoryVault(this) }
 
@@ -127,9 +129,39 @@ class MainActivity : Activity() {
 
         root.addView(heading)
         root.addView(description)
+
+        val observerHeading = TextView(this).apply {
+            text = "Optional app screen observer"
+            textSize = 18f
+            setPadding(0, 20, 0, 8)
+        }
+        val observerDescription = TextView(this).apply {
+            text = "If enabled in Android Accessibility settings, Julia can inspect the structure of Discord and Messenger screens. This first version hides message text and performs no actions."
+            textSize = 14f
+        }
+        val accessibilitySettings = Button(this).apply {
+            text = "Enable / manage screen observer"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+        val refreshObservation = Button(this).apply {
+            text = "Refresh screen structure preview"
+            setOnClickListener { refreshObservationPreview() }
+        }
+        observationPreview = TextView(this).apply {
+            textSize = 12f
+            setPadding(0, 8, 0, 12)
+            text = DeviceObservationStore.latestJson
+        }
         root.addView(request)
         root.addView(promptButton)
         root.addView(draftButton)
+        root.addView(observerHeading)
+        root.addView(observerDescription)
+        root.addView(accessibilitySettings)
+        root.addView(refreshObservation)
+        root.addView(observationPreview)
         root.addView(memoryHeading)
         root.addView(memoryKey)
         root.addView(memoryValue)
@@ -146,6 +178,15 @@ class MainActivity : Activity() {
             toast("Could not securely migrate existing preferences. They were left unchanged.")
         }
         refreshMemory()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::observationPreview.isInitialized) refreshObservationPreview()
+    }
+
+    private fun refreshObservationPreview() {
+        observationPreview.text = DeviceObservationStore.latestJson
     }
 
     private fun isSensitiveMemoryKey(key: String): Boolean {
