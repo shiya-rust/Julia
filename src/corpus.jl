@@ -1,5 +1,5 @@
 function load_corpus(path::AbstractString)
-    isfile(path) || error("Prepared corpus not found: $path. Run scripts/prepare_data.jl first.")
+    isfile(path) || error("Prepared corpus not found: $path. Run scripts/prepare_corpus.jl first.")
     text = strip(read(path, String))
     isempty(text) && error("Prepared corpus is empty")
     text
