@@ -12,7 +12,8 @@ function train_tokenizer(text::AbstractString; vocab_size::Int=32000)
         counts[token] = get(counts, token, 0) + 1
     end
     ranked = sort!(collect(keys(counts)); by=x -> (-counts[x], x))
-    reserved = ["<pad>", "<unk>", "<bos>", "<eos>"]
+    reserved = ["<pad>", "<unk>", "<bos>", "<eos>",
+                "<|system|>", "<|user|>", "<|assistant|>", "<|tool|>"]
     words = vcat(reserved, filter(x -> !(x in reserved), ranked)[1:min(length(ranked), max(0, vocab_size-length(reserved)))])
     vocab = Dict(word => i for (i, word) in enumerate(words))
     Tokenizer(vocab, words, vocab["<unk>"])
