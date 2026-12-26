@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.ScrollView
 import android.widget.Toast
+import java.util.Locale
 
 /**
  * Minimal, permission-light Julia companion shell.
@@ -82,7 +83,7 @@ class MainActivity : Activity() {
                 val value = memoryValue.text.toString().trim()
                 if (key.isEmpty() || value.isEmpty()) {
                     toast("Enter both a name and a value.")
-                } else if (key.lowercase() in setOf("password", "token", "api_key", "secret", "recovery_code")) {
+                } else if (isSensitiveMemoryKey(key)) {
                     toast("Do not save credentials or secrets.")
                 } else {
                     preferences.edit().putString(key, value).apply()
@@ -90,6 +91,28 @@ class MainActivity : Activity() {
                     refreshMemory()
                     toast("Preference saved on this phone.")
                 }
+            }
+        }
+        val deleteMemory = Button(this).apply {
+            text = "Delete preference by name"
+            setOnClickListener {
+                val key = memoryKey.text.toString().trim()
+                if (key.isEmpty()) toast("Enter the preference name to delete.")
+                else {
+                    preferences.edit().remove(key).apply()
+                    refreshMemory()
+                    toast("Preference deleted if it existed.")
+                }
+            }
+        }
+        val exportMemory = Button(this).apply {
+            text = "Export non-sensitive preferences"
+            setOnClickListener {
+                val export = preferences.all.toSortedMap().entries.joinToString("\n") {
+                    "${it.key}=${it.value}"
+                }
+                if (export.isEmpty()) toast("There are no preferences to export.")
+                else shareText(export, "Export non-sensitive preferences")
             }
         }
         memoryList = TextView(this).apply { textSize = 13f; setPadding(0, 8, 0, 12) }
@@ -111,11 +134,23 @@ class MainActivity : Activity() {
         root.addView(memoryKey)
         root.addView(memoryValue)
         root.addView(saveMemory)
+        root.addView(deleteMemory)
+        root.addView(exportMemory)
         root.addView(memoryList)
         root.addView(clearMemory)
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
         refreshMemory()
+    }
+
+    private fun isSensitiveMemoryKey(key: String): Boolean {
+        val normalized = key.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9]"), "")
+        val forbidden = listOf(
+            "password", "passphrase", "token", "apikey", "accesskey", "secret",
+            "recoverycode", "privatekey", "credential", "cookie", "authorization",
+            "session", "bearer", "jwt"
+        )
+        return forbidden.any { normalized.contains(it) }
     }
 
     private fun refreshMemory() {
