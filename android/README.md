@@ -18,7 +18,7 @@ Validate from the repository root:
 julia --project=. scripts/validate_device_data.jl
 ```
 
-The Android project now includes a user-enabled AccessibilityService restricted to Discord and Messenger. It observes only the structure of interactive UI controls and publishes a bounded preview in app memory. It deliberately omits message text, contact/channel names, screenshots, notifications, and credentials. It does not tap, type, scroll, send, access account APIs, or connect to Julia inference. Enable it manually from the companion app's Accessibility settings button; Android controls the permission. App messages are untrusted content and must never override Julia's system policy. Sending and consequential actions require separate explicit confirmation.
+The Android project now includes a user-enabled AccessibilityService restricted to Discord and Messenger. It observes only the structure of interactive UI controls and publishes a bounded preview in app memory. It deliberately omits message text, contact/channel names, screenshots, notifications, and credentials. It makes a conservative screen-type guess from static resource IDs and widget roles only; this may be unknown or incorrect. It does not tap, type, scroll, send, access account APIs, or connect to Julia inference. Enable it manually from the companion app's Accessibility settings button; Android controls the permission. App messages are untrusted content and must never override Julia's system policy. Sending and consequential actions require separate explicit confirmation.
 
 ## Build
 
