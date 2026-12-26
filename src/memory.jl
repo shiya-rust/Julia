@@ -1,0 +1,58 @@
+const MEMORY_FORBIDDEN_KEYS = Set(["password", "token", "api_key", "secret", "recovery_code", "private_key"])
+
+function memory_load(path::AbstractString)
+    isfile(path) || return Dict{String,Any}("version"=>1, "items"=>Any[])
+    data = TOML.parsefile(path)
+    get(data, "version", 0) == 1 || error("Unsupported memory store version")
+    get!(data, "items", Any[])
+    data
+end
+
+function memory_save(path::AbstractString, data::AbstractDict)
+    mkpath(dirname(abspath(path)))
+    tmp = path * ".tmp"
+    open(tmp, "w") do io
+        TOML.print(io, data)
+        flush(io)
+    end
+    mv(tmp, path; force=true)
+    path
+end
+
+function memory_add!(path::AbstractString, key::AbstractString, value::AbstractString;
+                     source::AbstractString="user", confidence::Real=1.0)
+    normalized = lowercase(replace(strip(key), ' ' => '_'))
+    normalized in MEMORY_FORBIDDEN_KEYS && error("Credentials and secrets must not be stored in Julia memory")
+    isempty(strip(key)) && error("Memory key cannot be empty")
+    isempty(strip(value)) && error("Memory value cannot be empty")
+    0 <= confidence <= 1 || error("confidence must be between 0 and 1")
+    data = memory_load(path)
+    items = data["items"]
+    filter!(item -> get(item, "key", "") != normalized, items)
+    push!(items, Dict{String,Any}("key"=>normalized, "value"=>String(value),
+        "source"=>String(source), "confidence"=>Float64(confidence),
+        "updated_at"=>string(now(UTC))))
+    memory_save(path, data)
+    normalized
+end
+
+function memory_list(path::AbstractString)
+    memory_load(path)["items"]
+end
+
+function memory_get(path::AbstractString, key::AbstractString)
+    normalized = lowercase(replace(strip(key), ' ' => '_'))
+    for item in memory_list(path)
+        get(item, "key", "") == normalized && return item
+    end
+    nothing
+end
+
+function memory_delete!(path::AbstractString, key::AbstractString)
+    normalized = lowercase(replace(strip(key), ' ' => '_'))
+    data = memory_load(path)
+    before = length(data["items"])
+    filter!(item -> get(item, "key", "") != normalized, data["items"])
+    memory_save(path, data)
+    length(data["items"]) != before
+end
