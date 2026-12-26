@@ -125,6 +125,9 @@ end
     mktempdir() do dir
         path = joinpath(dir, "memory.toml")
         @test memory_add!(path, "preferred_language", "English"; source="user") == "preferred_language"
+        if Sys.isunix()
+            @test (stat(path).mode & 0o777) == 0o600
+        end
         @test memory_get(path, "preferred_language")["value"] == "English"
         @test memory_add!(path, "tokenizer_preference", "whitespace baseline"; source="user") == "tokenizer_preference"
         @test_throws ErrorException memory_add!(path, "discord_token", "do-not-store")
