@@ -7,7 +7,7 @@ This document describes code on the implementation/600m-core branch. Implementat
 - Julia package entry point and TOML configuration loader.
 - Deterministic baseline whitespace tokenizer with save/load and reserved chat-role markers.
 - Text corpus loading and next-token window helper.
-- Reference decoder-only Transformer with corrected adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
+- Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
 - Synthetic starter train and validation instruction JSONL files, including Taglish and Filipino examples.
 - Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, and credential-like key rejection.
@@ -19,7 +19,7 @@ This document describes code on the implementation/600m-core branch. Implementat
 
 ## Not yet implemented or verified
 
-- New regression tests cover rotary coordinate ordering, deterministic initialization, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
+- New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
 - No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
 - The whitespace tokenizer is not production subword tokenization; out-of-vocabulary instruction words map to the unknown token.
