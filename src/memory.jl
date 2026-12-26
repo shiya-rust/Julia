@@ -1,6 +1,8 @@
 const MEMORY_FORBIDDEN_KEYS = Set([
     "password", "passphrase", "token", "api_key", "access_key", "secret",
-    "recovery_code", "private_key", "credential", "cookie", "authorization"
+    "recovery_code", "private_key", "credential", "cookie", "authorization",
+    "auth", "session", "bearer", "jwt", "oauth", "refresh_token",
+    "client_secret", "secret_key"
 ])
 
 function memory_load(path::AbstractString)
@@ -25,6 +27,11 @@ end
 function memory_add!(path::AbstractString, key::AbstractString, value::AbstractString;
                      source::AbstractString="user", confidence::Real=1.0)
     normalized = lowercase(replace(strip(key), ' ' => '_'))
+    occursin(r"^[a-z0-9]+(?:_[a-z0-9]+)*$", normalized) ||
+        error("Memory keys must contain only letters, digits, and single underscores")
+    ncodeunits(normalized) <= 64 || error("Memory keys must be at most 64 bytes")
+    isempty(strip(source)) && error("Memory source cannot be empty")
+    ncodeunits(value) <= 16384 || error("Memory values must be at most 16 KiB")
     segments = Set(split(normalized, r"[^a-z0-9]+"))
     compact = replace(normalized, "_" => "")
     any(term -> (occursin("_", term) ? occursin(replace(term, "_" => ""), compact) : term in segments),
