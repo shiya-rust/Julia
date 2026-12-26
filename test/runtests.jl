@@ -200,6 +200,10 @@ end
         num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=UInt64(0))
     @test profile.backend == :cpu
     @test profile.estimated_bytes > 0
+    longer_context = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
+        num_layers=1, num_attention_heads=2, intermediate_size=16), caps;
+        reserve_bytes=UInt64(0), context_length=512)
+    @test longer_context.estimated_bytes > profile.estimated_bytes
     tied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
         num_attention_heads=2, intermediate_size=16, tie_embeddings=true)
     untied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
