@@ -15,18 +15,27 @@ function detect_runtime()
                         total, free, "unknown", "cpu")
 end
 
+function estimate_model_parameters(config::ModelConfig)
+    validate_model_config(config)
+    h, v, i, layers = config.hidden_size, config.vocab_size,
+                      config.intermediate_size, config.num_layers
+    embedding = h * v
+    output = config.tie_embeddings ? 0 : h * v
+    final_norm = h
+    per_layer = 4 * (h * h + h) + (i * h + i) + (h * i + h)
+    embedding + output + final_norm + layers * per_layer
+end
+
 function estimate_model_memory(config::ModelConfig; bytes_per_parameter::Int=4,
                                context_length::Int=256, batch_size::Int=1)
     bytes_per_parameter > 0 || error("bytes_per_parameter must be positive")
-    context_length > 0 && batch_size > 0 || error("context_length and batch_size must be positive")
-    parameters = config.vocab_size * config.hidden_size +
-                 config.hidden_size +
-                 config.num_layers * (4 * (config.hidden_size^2 + config.hidden_size) +
-                 config.intermediate_size * config.hidden_size + config.intermediate_size +
-                 config.hidden_size * config.intermediate_size + config.hidden_size)
+    context_length > 0 && batch_size > 0 ||
+        error("context_length and batch_size must be positive")
+    parameters = estimate_model_parameters(config)
     weights = UInt64(parameters) * UInt64(bytes_per_parameter)
-    # Conservative estimate for reference inference workspace; not a guarantee.
-    workspace = UInt64(batch_size * context_length * config.hidden_size * 8)
+    # Conservative reference-inference workspace estimate; not a guarantee.
+    workspace = UInt64(batch_size) * UInt64(context_length) *
+                UInt64(config.hidden_size) * UInt64(8)
     weights + workspace
 end
 
