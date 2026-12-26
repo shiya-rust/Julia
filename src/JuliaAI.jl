@@ -23,6 +23,7 @@ export load_instruction_records, validate_instruction_record, validate_instructi
 export make_instruction_windows
 export memory_load, memory_save, memory_add!, memory_list, memory_get, memory_delete!, memory_clear!
 export ToolSpec, tool_decision, validate_tool_arguments, parse_tool_call, authorize_tool_call
-export RuntimeCapabilities, detect_runtime, estimate_model_parameters, estimate_model_memory, select_runtime_profile, load_runtime_checkpoint\nexport write_model_manifest, validate_model_manifest
+export RuntimeCapabilities, detect_runtime, estimate_model_parameters, estimate_model_memory, select_runtime_profile, load_runtime_checkpoint
+export write_model_manifest, validate_model_manifest
 
 end
