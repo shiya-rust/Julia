@@ -1,6 +1,6 @@
 # Android app understanding: Discord and Messenger
 
-Status: synthetic training-data foundation plus an optional read-only Android accessibility observer. The Android observer build is being checked in CI. Navigation actions, content interpretation, and model integration are not implemented yet.
+Status: synthetic training-data foundation plus an optional read-only Android accessibility observer. CI has passed for the current build. Structural screen classification is now included; navigation actions, content interpretation, and model integration are not implemented yet.
 
 ## Goal
 
@@ -8,7 +8,7 @@ Teach Julia to understand Android application screens, navigate safely, and veri
 
 ## Architecture
 
-1. **Android observation adapter (implemented, structural only)** — the optional user-enabled AccessibilityService is restricted to Discord and Messenger. It emits the foreground app identity and bounded metadata for visible interactive controls: resource-ID-derived label, coarse role, enabled/clickable/scrollable/selected state, and a short-lived handle. It does not expose visible text, descriptions, channel names, contact names, or message bodies. A screenshot/OCR adapter is not implemented.
+1. **Android observation adapter (implemented, structural only)** — the optional user-enabled AccessibilityService is restricted to Discord and Messenger. It emits the foreground app identity and bounded metadata for visible interactive controls: resource-ID-derived label, coarse role, enabled/clickable/scrollable/selected state, and a short-lived handle. It makes a conservative screen-type guess (such as search, settings, channel, conversation, list, or unknown) using static resource-ID names, coarse roles, and the root widget class only. This classification is heuristic and may remain unknown or be incorrect; it does not expose visible text, descriptions, channel names, contact names, or message bodies. A screenshot/OCR adapter is not implemented.
 2. **Normalizer and privacy filter (basic)** — produces a bounded JSON snapshot in process memory. Password status is marked when available, while visible text and descriptions are omitted entirely. No full accessibility tree, screenshot, message body, or observation history is persisted by this adapter.
 3. **Julia planner** — interprets the user's goal and current observation, then proposes one bounded action at a time.
 4. **Policy gate** — validates the proposed action against an allowlisted app adapter and tool schema. The model never receives Android privileges.
