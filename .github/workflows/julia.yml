@@ -16,6 +16,8 @@ jobs:
           python-version: "3.11"
       - name: Install instruction-data importer
         run: python -m pip install "datasets>=3,<5"
+      - name: Check Python utility syntax
+        run: python -m compileall -q scripts
       - name: Import and quality-filter licensed Filipino seed
         run: python scripts/import_instruction_corpus.py --revision main
       - uses: julia-actions/setup-julia@v2
@@ -30,6 +32,8 @@ jobs:
           key: ${{ runner.os }}-julia-1.10-${{ hashFiles('Project.toml') }}
           restore-keys: |
             ${{ runner.os }}-julia-1.10-
+      - name: Parse Julia utility scripts
+        run: julia --project=. -e 'for file in filter(f -> endswith(f, ".jl"), readdir("scripts"; join=true)); Meta.parseall(read(file, String)); println("parsed ", file); end'
       - name: Instantiate
         run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
       - name: Validate imported instruction splits
