@@ -227,7 +227,8 @@ end
         end
         @test_throws ErrorException validate_model_manifest(manifest_path, tampered_path)
     end
-end\n
+end
+
 @testset "Julia-1M target configuration" begin
     config_path = normpath(joinpath(@__DIR__, "..", "configs", "phone-1m.toml"))
     run = load_config(config_path)
