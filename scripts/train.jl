@@ -17,4 +17,11 @@ if validation_ids === nothing
 end
 model = saved === nothing ? Transformer(cfg.model; seed=cfg.training.seed) : saved.model
 println("Initialized $(cfg.model.name): $(parameter_count(model)) parameters")
-train!(model, ids, cfg.training; tokenizer=tokenizer, resume=saved, validation_ids=validation_ids)
+train!(model, ids, cfg.training; tokenizer, resume=saved, validation_ids)
+
+checkpoint_path = joinpath(cfg.training.checkpoint_dir, "latest.jls")
+manifest_path = joinpath(cfg.training.checkpoint_dir, "model-manifest.toml")
+write_model_manifest(manifest_path, checkpoint_path)
+validate_model_manifest(manifest_path, checkpoint_path; expected_config=cfg.model)
+println("Training complete; verified checkpoint: $checkpoint_path")
+println("Inference manifest: $manifest_path")
