@@ -36,8 +36,8 @@ using Test, JuliaAI
     end
 end
 
-@testset "Instruction data and supervised loss" begin
-    tok = train_tokenizer("hello there I can help");
+@testset "Instruction data and supervised fine-tuning" begin
+    tok = train_tokenizer("hello there I can help")
     record = Dict{String,Any}(
         "id"=>"test-1", "stage"=>"commands",
         "messages"=>[Dict("role"=>"user","content"=>"hello"),
@@ -48,10 +48,31 @@ end
     @test validate_instruction_record(record)
     windows = make_instruction_windows([record], tok, 8)
     @test !isempty(windows)
-    @test all(any(!iszero, y) for (_,y) in windows)
+    @test all(any(x -> x != 0, y) for (_,y) in windows)
     @test_throws ErrorException validate_instruction_record(merge(copy(record), Dict("split"=>"other")))
-    @test_throws ErrorException batch_loss(Transformer(ModelConfig(vocab_size=16, hidden_size=8,
-        num_layers=1, num_attention_heads=2, intermediate_size=16)), [1,2], [0,0])
+    small_config = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+        num_attention_heads=2, intermediate_size=16)
+    small_model = Transformer(small_config)
+    @test_throws ErrorException JuliaAI.batch_loss(small_model, [1,2], [0,0])
+
+    validation_record = deepcopy(record)
+    validation_record["id"] = "test-validation"
+    validation_record["split"] = "validation"
+    mktempdir() do dir
+        cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=8,
+            checkpoint_every_steps=1, validation_every_steps=1,
+            validation_batches=1, learning_rate=1e-3)
+        trained = train_instructions!(small_model, tok, [record], cfg;
+                                      validation_records=[validation_record])
+        saved = load_checkpoint(joinpath(dir, "latest-instructions.jls"))
+        @test saved.step == 1
+        @test saved.metadata["stage"] == "instruction"
+        @test isfile(joinpath(dir, "best-instructions.jls"))
+        @test size(trained([tok.vocab["hello"]])) == (16,1)
+    end
+
+    starter = normpath(joinpath(@__DIR__, "..", "data", "instructions", "train.jsonl"))
+    @test !isempty(load_instruction_records(starter; expected_split="train"))
 end
 
 @testset "Persistent memory, policy and runtime" begin
