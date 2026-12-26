@@ -25,7 +25,9 @@ using Test, JuliaAI
     @test first(windows)[2] == [2,3,4,5]
     cfg = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
                       num_attention_heads=2, intermediate_size=16)
-    model = Transformer(cfg)
+    model = Transformer(cfg; seed=42)
+    same_seed_model = Transformer(cfg; seed=42)
+    @test model.blocks[1].q.weight == same_seed_model.blocks[1].q.weight
     @test size(model([1,2,3])) == (16,3)
     @test parameter_count(model) > 0
     untied = Transformer(ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
