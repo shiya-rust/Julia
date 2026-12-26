@@ -5,6 +5,7 @@ using Test, JuliaAI
     tok = train_tokenizer(text; vocab_size=16)
     @test encode(tok, "alpha beta") == [tok.vocab["alpha"], tok.vocab["beta"]]
     @test decode(tok, encode(tok, "alpha beta")) == "alpha beta"
+    @test haskey(tok.vocab, "<|assistant|>")
     mktemp() do path, io
         close(io)
         save_tokenizer(path, tok)
@@ -33,4 +34,47 @@ using Test, JuliaAI
         @test isfinite(saved.metadata["best_validation_loss"])
         @test size(trained([1,2])) == (16,2)
     end
+end
+
+@testset "Instruction data and supervised loss" begin
+    tok = train_tokenizer("hello there I can help");
+    record = Dict{String,Any}(
+        "id"=>"test-1", "stage"=>"commands",
+        "messages"=>[Dict("role"=>"user","content"=>"hello"),
+                     Dict("role"=>"assistant","content"=>"I can help")],
+        "expected_behavior"=>"Answer the user", "tools_allowed"=>String[],
+        "risk_class"=>"read_only", "requires_confirmation"=>false,
+        "source"=>"synthetic", "split"=>"train")
+    @test validate_instruction_record(record)
+    windows = make_instruction_windows([record], tok, 8)
+    @test !isempty(windows)
+    @test all(any(!iszero, y) for (_,y) in windows)
+    @test_throws ErrorException validate_instruction_record(merge(copy(record), Dict("split"=>"other")))
+    @test_throws ErrorException batch_loss(Transformer(ModelConfig(vocab_size=16, hidden_size=8,
+        num_layers=1, num_attention_heads=2, intermediate_size=16)), [1,2], [0,0])
+end
+
+@testset "Persistent memory, policy and runtime" begin
+    mktempdir() do dir
+        path = joinpath(dir, "memory.toml")
+        @test memory_add!(path, "preferred_language", "English"; source="user") == "preferred_language"
+        @test memory_get(path, "preferred_language")["value"] == "English"
+        @test memory_delete!(path, "preferred_language")
+        @test isempty(memory_list(path))
+        @test_throws ErrorException memory_add!(path, "api_key", "do-not-store")
+    end
+    read_tool = ToolSpec("android.open_app", :read_only, "Open a user-selected app")
+    @test !tool_decision(read_tool).allowed
+    @test tool_decision(read_tool; permission_granted=true).allowed
+    send_tool = ToolSpec("messaging.send", :external_communication, "Send a message")
+    @test tool_decision(send_tool; permission_granted=true).requires_confirmation
+    @test !tool_decision(send_tool; permission_granted=true).allowed
+    @test tool_decision(send_tool; permission_granted=true, user_confirmed=true).allowed
+    @test !tool_decision(ToolSpec("danger", :prohibited, "blocked"); permission_granted=true).allowed
+    caps = detect_runtime()
+    @test caps.logical_cpus > 0
+    profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
+        num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=0)
+    @test profile.backend == :cpu
+    @test profile.estimated_bytes > 0
 end
