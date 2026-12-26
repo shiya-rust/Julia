@@ -132,6 +132,9 @@ end
     @test tool_decision(read_tool; permission_granted=true).allowed
     @test_throws ErrorException ToolSpec("bad", :read_only, "bad";
                                          allowed_arguments=["a"], required_arguments=["b"])
+    @test_throws ErrorException ToolSpec("Bad Name", :read_only, "bad name")
+    @test_throws ErrorException ToolSpec("bad", :read_only, "bad";
+                                         allowed_arguments=["not-valid"])
     send_tool = ToolSpec("messaging.send", :external_communication, "Send a reviewed message";
                          allowed_arguments=["recipient", "body"],
                          required_arguments=["recipient", "body"])
@@ -147,6 +150,7 @@ end
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator","shell":"rm -rf /"}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"unknown","arguments":{}}""", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":7,"arguments":{}}""", registry)
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
