@@ -84,10 +84,14 @@ class MainActivity : Activity() {
                 } else if (isSensitiveMemoryKey(key)) {
                     toast("Do not save credentials or secrets.")
                 } else {
-                    memoryVault.put(key, value)
-                    memoryValue.text.clear()
-                    refreshMemory()
-                    toast("Preference saved on this phone.")
+                    try {
+                        memoryVault.put(key, value)
+                        memoryValue.text.clear()
+                        refreshMemory()
+                        toast("Preference saved securely on this phone.")
+                    } catch (_: Exception) {
+                        toast("Could not encrypt this preference. Nothing was saved.")
+                    }
                 }
             }
         }
