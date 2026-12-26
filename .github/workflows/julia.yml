@@ -36,6 +36,10 @@ jobs:
         run: julia --project=. -e 'for file in filter(f -> endswith(f, ".jl"), readdir("scripts"; join=true)); Meta.parseall(read(file, String)); println("parsed ", file); end'
       - name: Instantiate
         run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+      - name: Prepare bundled Julia-1M smoke corpus
+        run: julia --project=. scripts/prepare_corpus.jl data/raw data/prepared
+      - name: Validate Julia-1M training preflight
+        run: julia --project=. scripts/check_training_readiness.jl configs/phone-1m.toml
       - name: Validate imported instruction splits
         run: |
           julia --project=. -e 'using JuliaAI; for split in ("train", "validation", "test"); path = "data/instructions/imported/$(split).jsonl"; records = load_instruction_records(path; expected_split=split); println("$(split): $(length(records)) records"); end'
