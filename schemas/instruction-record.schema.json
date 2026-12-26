@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/julia/instruction-record.schema.json",
+  "title": "Julia Instruction Record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "stage", "messages", "expected_behavior", "tools_allowed", "risk_class", "requires_confirmation", "source", "split"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "stage": {"type": "string", "minLength": 1},
+    "messages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "content"],
+        "properties": {
+          "role": {"enum": ["system", "user", "assistant", "tool"]},
+          "content": {"type": "string"}
+        }
+      }
+    },
+    "expected_behavior": {"type": "string", "minLength": 1},
+    "tools_allowed": {"type": "array", "uniqueItems": true, "items": {"type": "string"}},
+    "risk_class": {"enum": ["read_only", "reversible_local", "external_communication", "sensitive_destructive", "prohibited"]},
+    "requires_confirmation": {"type": "boolean"},
+    "source": {"type": "string", "minLength": 1},
+    "split": {"enum": ["train", "validation", "test"]}
+  }
+}
