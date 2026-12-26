@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="julia_accessibility_description">Optional read-only screen structure observer for Discord and Messenger. It does not read message text or perform actions.</string>
+</resources>
