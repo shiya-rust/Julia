@@ -11,7 +11,9 @@ function parse_tool_call(payload::AbstractString, registry::AbstractDict{<:Abstr
     haskey(registry, name) || error("Tool is not registered: $name")
     args = call["arguments"]
     args isa AbstractDict || error("Tool arguments must be an object")
-    (spec=registry[name], arguments=Dict{String,Any}(String(k)=>v for (k,v) in args))
+    spec = registry[name]
+    validate_tool_arguments(args, spec)
+    (spec=spec, arguments=Dict{String,Any}(String(k)=>v for (k,v) in args))
 end
 
 function authorize_tool_call(call; user_confirmed::Bool=false, permission_granted::Bool=false)
