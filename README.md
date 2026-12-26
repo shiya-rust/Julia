@@ -8,7 +8,7 @@ Julia is a from-scratch language-model project intended to become a portable, ha
 - Memory: persistent, editable, exportable, and user-controlled; separate from model weights.
 - Portability: detect hardware, select only verified backends and compatible model artifacts, and fall back to CPU when possible.
 
-See docs/ASSISTANT_BLUEPRINT.md, docs/HARDWARE_PORTABILITY.md, and android/README.md.
+See docs/ASSISTANT_BLUEPRINT.md, docs/HARDWARE_PORTABILITY.md, docs/AWS_1M_TRAINING.md, and android/README.md.
 
 ## Model roadmap
 The agreed growth path is 1M → 600M → 1B → 1.5B → 2B parameters. The current target is a randomly initialized 1M decoder-only Transformer for pipeline experiments. Larger stages require the preceding stage's training, checkpoint, resume, and held-out evaluation gates to pass. Julia is the primary implementation language; Python is supporting-only.
