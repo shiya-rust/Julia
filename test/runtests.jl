@@ -83,9 +83,10 @@ end
         "risk_class"=>"read_only", "requires_confirmation"=>false,
         "source"=>"synthetic", "split"=>"train")
     @test validate_instruction_record(record)
-    windows = make_instruction_windows([record], tok, 8)
+    windows = make_instruction_windows([record], tok, 3)
     @test !isempty(windows)
-    @test all(any(x -> x != 0, y) for (_,y) in windows)
+    @test all(length(x) <= 3 && length(x) == length(y) for (x,y) in windows)
+    @test all(any(!=(0), y) for (_,y) in windows)
     @test_throws ErrorException validate_instruction_record(merge(copy(record), Dict("split"=>"other")))
     small_config = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
         num_attention_heads=2, intermediate_size=16)
@@ -142,7 +143,9 @@ end
                          required_arguments=["recipient", "body"])
     @test tool_decision(send_tool; permission_granted=true).requires_confirmation
     @test !tool_decision(send_tool; permission_granted=true).allowed
-    @test tool_decision(send_tool; permission_granted=true, user_confirmed=true).allowed
+    confirmed = tool_decision(send_tool; permission_granted=true, user_confirmed=true)
+    @test confirmed.allowed
+    @test !confirmed.requires_confirmation
     @test !tool_decision(ToolSpec("danger", :prohibited, "blocked"); permission_granted=true).allowed
     registry = Dict("android.open_app" => read_tool)
     proposed = parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"}}""", registry)
