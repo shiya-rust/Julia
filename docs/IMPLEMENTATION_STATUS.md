@@ -7,28 +7,28 @@ This document describes code on the implementation/600m-core branch. Implementat
 - Julia package entry point and TOML configuration loader.
 - Deterministic baseline whitespace tokenizer with save/load and reserved chat-role markers.
 - Text corpus loading and next-token window helper.
-- Reference decoder-only Transformer, parameter counting, AdamW training loop, checkpointing, and resume.
+- Reference decoder-only Transformer with corrected adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
 - Synthetic starter train and validation instruction JSONL files, including Taglish and Filipino examples.
 - Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, and credential-like key rejection.
 - Tool risk classes, permission gate, structured JSON proposal parser, allowed/required argument-name checks, and explicit confirmation decision for consequential actions.
-- CPU capability probe and approximate model-memory estimate.
-- Android prompt/draft share-chooser scaffold and local non-sensitive preference storage.
-- Android Gradle Kotlin DSL project configuration (SDK 35, JDK 17, AGP 8.7.3, Kotlin 2.0.21).
+- CPU capability probe and memory estimate that accounts for tied versus untied embeddings.
+- Android prompt/draft share-chooser scaffold and local non-sensitive preference storage with credential-like key filtering, per-key deletion, export, and clear controls.
+- Android Gradle Kotlin DSL project configuration (SDK 35, JDK 17, AGP 8.7.3, Kotlin 2.0.21); duplicate Groovy build files removed.
 - Architecture, hardware portability, teaching curriculum, and readiness specifications.
 
 ## Not yet implemented or verified
 
-- Latest GitHub Actions result has not been confirmed successful; recheck the latest run.
+- New regression tests cover rotary coordinate ordering, deterministic initialization, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
 - No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
 - The whitespace tokenizer is not production subword tokenization; out-of-vocabulary instruction words map to the unknown token.
 - SFT is an initial reference loop with no quality or scaling benchmark.
 - CUDA/GPU, Metal, ROCm, Android mobile acceleration, mixed precision, quantization, and automatic accelerator selection are not implemented.
-- Runtime probing currently selects CPU only; memory estimates are approximate and not a safety guarantee.
+- Runtime probing currently selects CPU only; memory estimates are conservative approximations and not a safety guarantee.
 - Tool policy parses and authorizes proposals but does not execute actions and is not a security sandbox.
 - Persistent Julia memory is plain TOML, not encrypted.
-- Android app does not connect to Julia inference, terminal tools, accessibility, Messenger, or Discord. Gradle files are present, but the app has not been built or tested on a phone.
+- Android app does not connect to Julia inference, terminal tools, accessibility, Messenger, or Discord. Preference storage remains plaintext SharedPreferences; key-name filtering cannot detect secrets stored under ordinary names. Gradle files are present, but the app has not been built or tested on a phone.
 - No production task planner, tool executor, audit service, or end-to-end verification loop exists.
 
 ## Product decisions
@@ -37,12 +37,12 @@ Hybrid autonomy; hybrid Android/cloud execution; persistent editable user-contro
 
 ## Next gates
 
-1. Confirm CI and run tiny CPU forward/backward/update tests.
+1. Confirm CI; if green, run tiny CPU forward/backward/update and tiny-set overfit tests.
 2. Verify checkpoint save, reload, resume, and held-out evaluation.
 3. Verify JSONL validation and assistant-only masked SFT on a tiny model.
 4. Replace whitespace tokenization and verify vocabulary coverage before serious instruction tuning.
 5. Implement strict tool execution isolation, trusted confirmation UI, cancellation, and audit.
-6. Implement encrypted or OS-protected memory plus view/edit/export/delete controls.
+6. Replace plaintext memory with Android Keystore-backed protection and add OS-protected Julia memory.
 7. Build and test Android app on a physical device.
 8. Implement an authenticated inference endpoint/client and verify CPU portability.
 9. Implement and benchmark one accelerator backend at a time.
