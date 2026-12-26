@@ -2,7 +2,7 @@
 
 ## Decision
 
-Build **Julia-600M** first: a decoder-only Transformer initialized entirely from random weights. The planned growth path is 600M → 1B → 1.5B → 2B. No pretrained checkpoint is used in the active plan.
+Build and verify **Julia-1M** first as a CPU-sized pipeline milestone, then scale to 600M → 1B → 1.5B → 2B only after the 1M data, training, checkpoint/resume, and held-out evaluation gates pass. The 1M model is not intended to be a capable general-purpose assistant. No pretrained checkpoint is used in the active plan.
 
 The Qwen3-8B fine-tuning direction is deferred.
 
@@ -70,7 +70,7 @@ The g5.xlarge A10G is a candidate for initial 600M experiments, not a guarantee 
 
 ## Current repository status
 
-The existing character bigram example is a smoke test only. It is not the 600M Transformer. The executable Transformer, tokenizer pipeline, full training loop, checkpoint/resume logic, and tests remain to be implemented. Do not claim training has begun or completed until it actually has.
+The 1M reference Transformer, tokenizer pipeline, training loop, checkpoint/resume logic, and autoregressive sampler are implemented on the active branch, but successful CI and end-to-end training are still pending. The 600M configuration remains a future target, not a trained model. Do not claim training has begun or completed until it actually has.
 
 ## Data and safety
 
