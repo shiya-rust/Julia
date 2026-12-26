@@ -49,8 +49,8 @@ function generate(model::Transformer, tokenizer::Tokenizer, prompt::AbstractStri
             end
             selected
         end
-        push!(generated, next_id)
         next_id == eos_id && break
+        push!(generated, next_id)
         push!(ids, next_id)
     end
     generated
