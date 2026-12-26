@@ -31,7 +31,7 @@ end
 function train!(model, ids, cfg::TrainingConfig;
                 tokenizer=nothing, resume=nothing, validation_ids=nothing)
     validate_training_config(cfg)
-    length(ids) > cfg.sequence_length + 1 ||
+    length(ids) >= cfg.sequence_length + 1 ||
         error("Not enough tokenized data for configured sequence length")
     all(id -> 1 <= id <= model.config.vocab_size, ids) ||
         error("Training token ID is outside the model vocabulary")
@@ -63,7 +63,7 @@ function train!(model, ids, cfg::TrainingConfig;
         step = saved.step
         best_validation_loss = hasproperty(saved, :metadata) && saved.metadata isa AbstractDict ? get(saved.metadata, "best_validation_loss", Inf) : Inf
     end
-    length(ids) > cfg.sequence_length + 1 ||
+    length(ids) >= cfg.sequence_length + 1 ||
         error("Not enough tokenized data for configured sequence length")
     if validation_ids !== nothing
         length(validation_ids) > cfg.sequence_length ||
@@ -134,6 +134,12 @@ function train_instructions!(model, tokenizer::Tokenizer, records, cfg::Training
         saved = resume isa AbstractString ? load_checkpoint(resume) : resume
         get(saved.metadata, "stage", "") == "instruction" ||
             error("Instruction resume requires an instruction-stage checkpoint")
+        config_fields = (:vocab_size, :hidden_size, :num_layers, :num_attention_heads,
+                         :intermediate_size, :tie_embeddings)
+        all(getfield(model.config, field) == getfield(saved.model.config, field)
+            for field in config_fields) ||
+            error("Instruction resume checkpoint configuration does not match the supplied model")
+        saved.optimizer === nothing && error("Instruction resume checkpoint has no optimizer state")
         model, state, step = saved.model, saved.optimizer, saved.step
         best_loss = get(saved.metadata, "best_validation_loss", Inf)
     end
