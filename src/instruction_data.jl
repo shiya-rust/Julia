@@ -79,7 +79,7 @@ function make_instruction_windows(records, tokenizer::Tokenizer, sequence_length
             last = min(first + sequence_length, length(ids)-1)
             x = ids[first:last]
             y = [assistant_mask[i+1] ? ids[i+1] : 0 for i in first:last]
-            any(!iszero, y) && push!(windows, (x, y))
+            any(x -> x != 0, y) && push!(windows, (x, y))
         end
     end
     isempty(windows) && error("No assistant-target tokens found; check tokenizer vocabulary and records")
