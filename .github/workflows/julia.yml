@@ -46,6 +46,8 @@ jobs:
       - name: Validate Julia-authored safety examples
         run: |
           julia --project=. -e 'using JuliaAI; load_instruction_records("data/instructions/train.jsonl"; expected_split="train"); load_instruction_records("data/instructions/validation.jsonl"; expected_split="validation")'
+      - name: Validate synthetic Discord and Messenger device data
+        run: julia --project=. scripts/validate_device_data.jl
       - name: Run end-to-end CPU training and checkpoint smoke test
         run: |
           julia --project=. scripts/train.jl configs/dev-small.toml
