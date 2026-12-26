@@ -1,6 +1,14 @@
 using Test, JuliaAI
 
 @testset "JuliaAI foundations" begin
+    # RoPE must rotate adjacent even/odd coordinates without reordering them.
+    input = reshape(Float32[1, 2, 3, 4], 4, 1)
+    @test JuliaAI.apply_rope(input, 1) == input
+    rotated = JuliaAI.apply_rope(hcat(input, input), 1)
+    @test rotated[:, 1] == input[:, 1]
+    @test rotated[:, 2] != input[:, 2]
+    @test_throws ErrorException JuliaAI.apply_rope(zeros(Float32, 6, 2), 1)
+
     text = "alpha beta alpha gamma"
     tok = train_tokenizer(text; vocab_size=16)
     @test encode(tok, "alpha beta") == [tok.vocab["alpha"], tok.vocab["beta"]]
@@ -20,6 +28,13 @@ using Test, JuliaAI
     model = Transformer(cfg)
     @test size(model([1,2,3])) == (16,3)
     @test parameter_count(model) > 0
+    untied = Transformer(ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+        num_attention_heads=2, intermediate_size=16, tie_embeddings=false))
+    @test untied.output_projection !== nothing
+    @test size(untied([1,2])) == (16,2)
+    @test parameter_count(untied) > parameter_count(model)
+    @test_throws ErrorException Transformer(ModelConfig(vocab_size=16, hidden_size=6,
+        num_layers=1, num_attention_heads=2, intermediate_size=12))
 
     mktempdir() do dir
         train_cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=2,
