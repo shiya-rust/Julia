@@ -78,7 +78,7 @@ using Test, JuliaAI, Flux
 end
 
 @testset "Instruction data and supervised fine-tuning" begin
-    tok = train_tokenizer("hello there I can help")
+    tok = train_tokenizer("hello there I can help"; vocab_size=16)
     record = Dict{String,Any}(
         "id"=>"test-1", "stage"=>"commands",
         "messages"=>[Dict("role"=>"user","content"=>"hello"),
