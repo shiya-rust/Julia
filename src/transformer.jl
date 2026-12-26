@@ -62,20 +62,18 @@ function apply_rope(x, heads)
     head_dim = div(hidden, heads)
     iseven(head_dim) || error("Rotary attention requires an even head dimension")
     half = div(head_dim, 2)
-    output = similar(x)
     frequency_scale = -2f0 * log(10000f0) / head_dim
-    for head in 0:heads-1
+    # Build immutable per-position/per-head outputs so reverse-mode AD can trace this path.
+    columns = [vcat([begin
         rows = (head * head_dim + 1):((head + 1) * head_dim)
-        even_rows, odd_rows = rows[1:2:end], rows[2:2:end]
-        for position in 1:sequence
-            angle = Float32.(0:half-1) .* frequency_scale .* (position - 1)
-            cosine, sine = cos.(angle), sin.(angle)
-            even, odd = x[even_rows, position], x[odd_rows, position]
-            output[even_rows, position] = even .* cosine .- odd .* sine
-            output[odd_rows, position] = even .* sine .+ odd .* cosine
-        end
-    end
-    output
+        part = x[rows, position]
+        angle = Float32.(0:half-1) .* frequency_scale .* (position - 1)
+        cosine, sine = cos.(angle), sin.(angle)
+        even, odd = part[1:2:end], part[2:2:end]
+        vec(permutedims(hcat(even .* cosine .- odd .* sine,
+                             even .* sine .+ odd .* cosine)))
+    end for head in 0:heads-1]...) for position in 1:sequence]
+    hcat(columns...)
 end
 
 function gelu(x)
