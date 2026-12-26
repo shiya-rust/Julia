@@ -29,6 +29,19 @@ struct RunConfig
     training::TrainingConfig
 end
 
+function validate_training_config(t::TrainingConfig)
+    all(>(0), (t.validation_every_steps, t.validation_batches, t.steps,
+               t.sequence_length, t.checkpoint_every_steps)) ||
+        error("Training counts and intervals must be positive")
+    isfinite(t.learning_rate) && t.learning_rate > 0 ||
+        error("learning_rate must be finite and positive")
+    isfinite(t.weight_decay) && t.weight_decay >= 0 ||
+        error("weight_decay must be finite and non-negative")
+    isfinite(t.gradient_clip) && t.gradient_clip > 0 ||
+        error("gradient_clip must be finite and positive")
+    true
+end
+
 function load_config(path::AbstractString)
     raw = TOML.parsefile(path)
     m = get(raw, "model", Dict{String,Any}())
@@ -55,13 +68,13 @@ function load_config(path::AbstractString)
         gradient_clip=get(t, "gradient_clip", 1.0),
         checkpoint_every_steps=get(t, "checkpoint_every_steps", 100),
         seed=get(t, "seed", 1337))
+    all(>(0), (model.vocab_size, model.hidden_size, model.num_layers,
+        model.num_attention_heads, model.intermediate_size, model.target_parameters)) ||
+        error("Model dimensions and target_parameters must be positive")
     model.hidden_size % model.num_attention_heads == 0 ||
         error("hidden_size must be divisible by num_attention_heads")
-    all(>(0), (model.vocab_size, model.hidden_size, model.num_layers,
-        model.num_attention_heads, model.intermediate_size, training.steps,
-        training.sequence_length, training.checkpoint_every_steps,
-        training.validation_every_steps, training.validation_batches)) ||
-        error("Model dimensions and training counts must be positive")
-    training.learning_rate > 0 || error("learning_rate must be positive")
+    iseven(div(model.hidden_size, model.num_attention_heads)) ||
+        error("Each attention head must have an even dimension for rotary embeddings")
+    validate_training_config(training)
     RunConfig(model, training)
 end
