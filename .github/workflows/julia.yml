@@ -3,6 +3,11 @@ on:
   push:
     branches: ["**"]
   pull_request:
+
+concurrency:
+  group: julia-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
