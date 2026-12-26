@@ -1,55 +1,64 @@
-# Implementation status
+# Julia implementation status
 
-This document describes code on the data/instruction-corpus-v2 branch. Implementation does not imply tests have passed.
+This file describes the `data/instruction-corpus-v2` branch. A passing test suite verifies the tested code paths; it does not establish model quality or production readiness.
 
-## Implemented code
+## Verified on commit `03c11d667f7792fd696da309e018ac2d032c56f8`
 
-- Julia package entry point and TOML configuration loader.
-- Deterministic word-level tokenizer with reserved chat-role markers and UTF-8 byte fallback for out-of-vocabulary words when the configured vocabulary has at least 264 slots.
-- Text corpus loading and next-token window helper.
-- Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, resume, autoregressive sampling, and a checkpoint chat CLI.
-- JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
-- 25 synthetic training and 11 held-out validation instruction JSONL examples, including Taglish and Filipino command, safety, and verification cases.
-- Provenance-aware importer for the Apache-2.0 Filipino/English `jpaulpoliquit/ph-sft-ai-authored-v1` instruction seed; filters publisher quality bucket A, clean contamination verdict, and configurable judge-score threshold; preserves row provenance and language metadata; deduplicates and produces train/validation/test splits plus an import report.
-- Corpus source policy and quality-gate documentation in `data/instructions/SOURCES.md`; CI now imports and validates the external seed and all three splits before running Julia tests.
-- Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, key validation, atomic writes, and owner-only file permissions on Unix. This is not encrypted.
-- Tool risk classes, permission gate, structured JSON proposal parser, allowed/required argument-name checks, 16 KiB payload cap, bounded JSON value depth/count/string sizes, and explicit confirmation decisions. There is still no executor or sandbox.
-- CPU capability probe and memory estimate that accounts for tied versus untied embeddings; SHA-256 model artifact manifests now record architecture/configuration/parameter count and reject tampered or mismatched checkpoints.
-- Android prompt/draft share-chooser scaffold; local preferences are now encrypted with an app-scoped AES-GCM key in Android Keystore, with plaintext migration, per-key deletion, export, and clear controls. Device build/testing remains outstanding.
-- Android Gradle Kotlin DSL project configuration (SDK 35, JDK 17, AGP 8.7.3, Kotlin 2.0.21); duplicate Groovy build files removed.
-- Architecture, hardware portability, teaching curriculum, and readiness specifications.
+GitHub Actions run [51952584626](https://github.com/shiya-rust/Julia/actions/runs/51952584626) passed both jobs on 2026-12-26:
 
-## Not yet implemented or verified
+- Julia foundations: 33/33 tests passed.
+- Instruction data and supervised fine-tuning: 18/18 passed.
+- Persistent memory, policy and runtime: 49/49 passed.
+- Julia-1M target configuration: 8/8 passed, including the 1,003,648-parameter count, forward output, finite logits, and gradient checks.
+- Corpus preparation, training preflight, instruction split validation, and safety-example validation passed.
+- Android debug APK assembly passed.
 
-- Regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, bounded generation, instruction-window context bounds, tool authorization and bounded payloads, private memory-file permissions, model manifest integrity, invalid dimensions/settings, and memory-estimate differences. The latest Actions run passed after the evaluator changes; later security/runtime/Android changes are awaiting CI.
-- CI has successfully downloaded/imported and validated the external dataset. The importer resolves the requested revision to an immutable commit SHA and records it; the source remains a small AI-authored bootstrap seed, not production-grade human-reviewed data.
-- The Filipino seed is publisher-described as AI-authored and heuristic-scored. Automated filtering is not independent human review; the seed is a bootstrap corpus, not a complete production dataset.
-- No dependency installation or end-to-end training has been run as part of these changes.
-- The 1M profile has not been trained or evaluated on the target EC2.
-- The tokenizer is still word-level rather than BPE/Unigram subword tokenization. UTF-8 byte fallback prevents unknown words for the standard 1M vocabulary profile, but increases sequence length and is not yet benchmarked.
-- SFT is an initial reference loop with no quality or scaling benchmark.
-- CUDA/GPU, Metal, ROCm, Android mobile acceleration, mixed precision, quantization, and automatic accelerator selection are not implemented.
-- Runtime probing currently selects CPU only; memory estimates are conservative approximations and not a safety guarantee.
-- Tool policy parses and authorizes bounded proposals but does not execute actions and is not a security sandbox.
-- Persistent Julia memory is plain TOML with owner-only permissions on Unix, not encrypted. Android local preferences use Keystore-backed encryption; that Android implementation has not yet been built or device-tested.
-- Android app does not connect to Julia inference, terminal tools, accessibility, Messenger, or Discord. Gradle files and Keystore-backed local memory code are present, but the app has not been built or tested on a phone.
-- No production task planner, tool executor, audit service, authenticated inference service, or end-to-end verification loop exists.
+A follow-up CI change now adds a full small CPU training CLI smoke run, checkpoint-manifest validation, held-out loss evaluation, and one generated chat turn. That new workflow run is pending; it must pass before the end-to-end CLI path is called CI-verified.
 
-## Product decisions
+## Implemented foundations
 
-Hybrid autonomy; hybrid Android/cloud execution; persistent editable user-controlled memory; portable model artifacts with CPU fallback where verified.
+- Decoder-only reference Transformer, deterministic initialization, rotary embeddings, tied/untied embeddings, parameter counting, next-token training, optimizer-state resume, checkpoint save/load, and autoregressive generation.
+- Instruction JSONL validation, assistant-only supervised target masks, SFT training, and diagnostic evaluation reports.
+- Deterministic, deduplicated text-corpus preparation with train/validation/test splits and provenance manifest.
+- Licensed Filipino/English instruction-seed importer with quality filtering, provenance, deduplication, split validation, and immutable resolved source revision.
+- Persistent Julia TOML memory with atomic writes, provenance/confidence, deletion, and owner-only Unix permissions. Julia-side memory is not encrypted.
+- Android local preferences encrypted with Android Keystore AES-GCM, including legacy migration, save, delete, export, and clear controls.
+- Bounded JSON tool-proposal parsing, argument allowlists, risk classification, permission checks, and confirmation decisions.
+- CPU capability reporting, conservative memory estimates, checkpoint SHA-256 manifests, and architecture/hash validation.
+- Android prompt/draft sharing scaffold and successful debug APK compilation in CI.
 
-## Next gates
+## Remaining work — not claimed complete
 
-1. Confirm CI; if green, run tiny CPU forward/backward/update and tiny-set overfit tests.
-2. Verify checkpoint save, reload, resume, and held-out evaluation.
-3. Verify JSONL validation and assistant-only masked SFT on a tiny model.
-4. Replace whitespace tokenization and verify vocabulary coverage before serious instruction tuning.
-5. Implement a sandboxed adapter executor, trusted confirmation UI, cancellation, and audit; the current parser is proposal-only.
-6. Add encrypted OS-protected storage for Julia-side memory; Android Keystore storage is implemented but awaits build/device tests.
-7. Build and test Android app on a physical device.
-8. Implement an authenticated inference endpoint/client and verify CPU portability.
-9. Implement and benchmark one accelerator backend at a time.
-10. Reassess hardware, storage, and budget before 600M training.
+### Training and data
+- The 1M model has not been meaningfully pretrained. The 100-step phone profile is only a smoke configuration.
+- The bundled Alice text is a tiny test fixture, not a training corpus.
+- The imported instruction seed is AI-authored and heuristically filtered, not independently human-reviewed or production-scale.
+- The tokenizer is word-level with UTF-8 byte fallback, not a production BPE/Unigram tokenizer.
+- Training and SFT need larger licensed corpora, human-reviewed validation, longer runs, and measured held-out quality.
+- No trained production checkpoint exists.
 
-Do not describe Julia as trained, GPU-ready, Android-operational, or ready for autonomous task execution until the relevant tests pass.
+### Runtime and hardware
+- CPU is the only implemented and verified backend.
+- CUDA, ROCm, Metal, Android NNAPI/GPU/NPU, quantization, mixed precision, and automatic accelerator selection are not implemented.
+- Memory estimates are planning estimates, not hard guarantees.
+- Julia Serialization checkpoints are currently Julia-runtime artifacts, not a portable interchange format.
+
+### Assistant and Android
+- Tool calls are proposals only. There is no executor, OS sandbox, trusted confirmation UI, audit service, or end-to-end task planner.
+- Android does not yet connect to Julia inference or provide terminal, accessibility, or messaging integrations.
+- APK compilation is not a physical-device compatibility test.
+- Julia-side memory is not encrypted; Android preference encryption does not encrypt Julia-side TOML files.
+- No authenticated inference service/client or local/remote model handoff exists.
+
+## Release gates
+
+1. Pass the new end-to-end CPU train/checkpoint/evaluate/chat CI smoke test.
+2. Run a controlled CPU smoke training job only after the host, budget, and service impact are reviewed and explicitly approved.
+3. Prepare a substantially larger, license-reviewed pretraining corpus and human-reviewed instruction/validation sets.
+4. Benchmark tokenizer coverage, training throughput, memory, checkpoint recovery, and held-out task quality.
+5. Implement and independently test a trusted tool executor with strict isolation, confirmation, cancellation, timeouts, and audit.
+6. Integrate authenticated inference with Android and test on named physical devices.
+7. Add accelerator backends one at a time, each with real hardware correctness and performance tests.
+8. Gate 600M, 1B, 1.5B, and 2B stages on the previous stage's measured quality, memory, and checkpoint-resume results.
+
+**Current status:** Julia-1M's model configuration and gradient path pass CI. The repository is ready for a controlled CPU smoke-training experiment once the additional end-to-end CI job passes. It is not a trained general-purpose assistant, a portable multi-device runtime, or an autonomous agent.
