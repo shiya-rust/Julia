@@ -68,7 +68,17 @@ cat data/prepared/manifest.toml
 
 If the prepared corpus is tiny, stop. Obtain and review a suitably licensed corpus before spending EC2 time.
 
-## 5. Run the 1M pipeline smoke test
+## 5. Check corpus and host readiness
+
+Run the preflight before training:
+
+```bash
+julia --project=. scripts/check_training_readiness.jl configs/phone-1m.toml
+```
+
+It checks that train/validation/test corpora exist, counts the tokens after the actual tokenizer is built, reports host CPU/RAM, and prints lower-bound model/optimizer memory. The estimate excludes activations and runtime overhead. If the corpus is tiny, stop and improve the licensed data first. This check does not start training.
+
+## 6. Run the 1M pipeline smoke test
 
 ```bash
 julia --project=. scripts/train.jl configs/phone-1m.toml
@@ -82,7 +92,7 @@ ls -lh checkpoints/phone-1m/
 
 The main checkpoint is `checkpoints/phone-1m/latest.jls`. Keep checkpoints outside Git and back them up to storage you control before changing the instance.
 
-## 6. Test checkpoint inference
+## 7. Test checkpoint inference
 
 After a checkpoint exists:
 
@@ -92,7 +102,7 @@ julia --project=. scripts/chat.jl checkpoints/phone-1m/latest.jls 64
 
 Type `/exit` to quit. A randomly initialized or 100-step model will produce poor output; this is a smoke test for checkpoint loading and autoregressive generation only.
 
-## 7. Run a small instruction-tuning experiment
+## 8. Run a small instruction-tuning experiment
 
 Only after base training and checkpoint loading work:
 
@@ -137,7 +147,7 @@ julia --project=. scripts/evaluate_instructions.jl \
 
 Loss/perplexity alone does not prove that the model follows instructions safely. Review generated outputs and run behavioral tests before making capability claims.
 
-## 8. Resume and preserve artifacts
+## 9. Resume and preserve artifacts
 
 The base training script supports optimizer-state resume:
 
