@@ -9,9 +9,9 @@ This document describes code on the implementation/600m-core branch. Implementat
 - Text corpus loading and next-token window helper.
 - Reference decoder-only Transformer, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
-- Synthetic starter train and validation instruction JSONL files.
-- Persistent TOML memory CRUD with provenance/confidence and basic credential-like key rejection.
-- Tool risk classes, permission gate, structured JSON proposal parser, and explicit confirmation decision for consequential actions.
+- Synthetic starter train and validation instruction JSONL files, including Taglish and Filipino examples.
+- Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, and credential-like key rejection.
+- Tool risk classes, permission gate, structured JSON proposal parser, allowed/required argument-name checks, and explicit confirmation decision for consequential actions.
 - CPU capability probe and approximate model-memory estimate.
 - Android prompt/draft share-chooser scaffold and local non-sensitive preference storage.
 - Android Gradle Kotlin DSL project configuration (SDK 35, JDK 17, AGP 8.7.3, Kotlin 2.0.21).
