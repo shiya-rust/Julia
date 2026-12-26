@@ -49,7 +49,10 @@ function load_runtime_checkpoint(path::AbstractString, config::ModelConfig;
     profile.fits || error("Model does not fit this runtime's conservative memory budget: $(profile.reason)")
     saved = load_checkpoint(path)
     parameter_count(saved.model) > 0 || error("Checkpoint contains an empty model")
-    saved.model.config.vocab_size == config.vocab_size ||
+    saved_config = saved.model.config
+    fields = (:vocab_size, :hidden_size, :num_layers, :num_attention_heads,
+              :intermediate_size, :tie_embeddings)
+    all(getfield(saved_config, field) == getfield(config, field) for field in fields) ||
         error("Checkpoint and requested model configurations do not match")
     (model=saved.model, tokenizer=saved.tokenizer, checkpoint=saved,
      capabilities=caps, profile=profile)
