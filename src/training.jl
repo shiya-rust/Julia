@@ -22,7 +22,9 @@ function evaluate_loss(model, ids, sequence_length::Int; batches::Int=8)
     all(id -> 1 <= id <= model.config.vocab_size, ids) ||
         error("Validation token ID is outside the model vocabulary")
     available = length(ids) - sequence_length
-    starts = unique(round.(Int, range(1, available; length=min(batches, available))))
+    count = min(batches, available)
+    starts = count == 1 ? [1] :
+        unique(round.(Int, range(1, available; length=count)))
     losses = [batch_loss(model, ids[s:s+sequence_length-1],
                          ids[s+1:s+sequence_length]) for s in starts]
     sum(losses) / length(losses)
