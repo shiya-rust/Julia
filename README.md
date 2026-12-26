@@ -4,33 +4,35 @@ Julia is a from-scratch language-model project whose goal is to become a persona
 
 ## Model roadmap
 
-The agreed growth path is **600M → 1B → 1.5B → 2B parameters**.
+The agreed growth path is **1M → 600M → 1B → 1.5B → 2B parameters**.
 
-- **Current target:** Julia-600M, a randomly initialized decoder-only Transformer.
+- **Current target:** Julia-1M, a randomly initialized decoder-only Transformer for phone-scale pipeline experiments.
+- **Next milestone:** Julia-600M, only after the 1M model passes its forward/backward, checkpoint, resume, and held-out evaluation gates.
 - **Later milestones:** 1B, 1.5B, then 2B, only after the preceding model passes training and evaluation gates.
 - **No pretrained model weights** are used in the current plan.
 - **Julia is the primary implementation language.** Python is limited to supporting data utilities; C++ is optional only for measured bottlenecks.
 
 The Qwen3-8B experiment is deferred and is not part of the active training path.
 
-## First model configuration
+## Current 1M model configuration
 
-See `configs/cpu-600m.toml` for the target architecture and `configs/g5-600m.toml` for a candidate GPU profile.
+See `configs/phone-1m.toml` and `docs/PHONE_1M.md` for the first small-scale profile.
 
-- Decoder-only Transformer, approximately 592M parameters with the current proposed dimensions.
-- Hidden size 1,280; 28 layers; 20 attention heads; 32K vocabulary; standard 4× GELU MLP; tied token/output embeddings.
-- Random initialization and next-token prediction.
-- Start with micro-batch 1 and sequence length 256; increase only after memory and numerical tests.
-- Keep resumable model and optimizer checkpoints.
+- Decoder-only Transformer with 2,688-token vocabulary, hidden size 128, 4 layers, 4 attention heads, and 384-wide GELU MLP.
+- Tied token/output embeddings; random initialization and next-token prediction.
+- Expected parameter count from the current implementation: 1,003,648 (verify using the runtime's `parameter_count` output).
+- CPU-first profile intended for small phone experiments; not a production assistant.
+
+The 600M profile remains a later target and must not be trained until the small model and optimized runtime pass their gates.
 
 The parameter count is an architectural estimate until the model implementation reports and tests the exact count.
 
 ## How we will grow Julia
 
-1. **600M:** implement the complete model, train it, validate checkpoints, and establish a reliable data/training pipeline.
-2. **1B:** expand the architecture using a tested weight-transfer method, or train a separate 1B model if expansion is not stable.
-3. **1.5B:** repeat only after the 1B model has passed the same gates.
-4. **2B:** final planned scale-up; requires a fresh hardware and budget review.
+1. **1M:** validate the complete training pipeline on a phone or ordinary CPU, including loss updates, checkpoint save/reload, resume, and held-out evaluation.
+2. **600M:** implement and benchmark the larger model only after the 1M gate passes; GPU support and memory measurements are required.
+3. **1B:** expand the architecture using a tested weight-transfer method, or train a separate 1B model if expansion is not stable.
+4. **1.5B and 2B:** proceed only after each preceding stage passes the same gates and receives a fresh hardware and budget review.
 
 Changing hidden size or layer count does not automatically preserve what the smaller model learned. Each expansion must be tested against the previous model. If a safe weight-transfer method cannot be validated, we will train the larger stage independently rather than pretend the weights transferred correctly.
 
