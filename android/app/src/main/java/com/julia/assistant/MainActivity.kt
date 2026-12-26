@@ -23,9 +23,7 @@ class MainActivity : Activity() {
     private lateinit var memoryValue: EditText
     private lateinit var memoryList: TextView
 
-    private val preferences by lazy {
-        getSharedPreferences("julia_user_memory", MODE_PRIVATE)
-    }
+    private val memoryVault by lazy { LocalMemoryVault(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,7 +84,7 @@ class MainActivity : Activity() {
                 } else if (isSensitiveMemoryKey(key)) {
                     toast("Do not save credentials or secrets.")
                 } else {
-                    preferences.edit().putString(key, value).apply()
+                    memoryVault.put(key, value)
                     memoryValue.text.clear()
                     refreshMemory()
                     toast("Preference saved on this phone.")
@@ -99,7 +97,7 @@ class MainActivity : Activity() {
                 val key = memoryKey.text.toString().trim()
                 if (key.isEmpty()) toast("Enter the preference name to delete.")
                 else {
-                    preferences.edit().remove(key).apply()
+                    memoryVault.remove(key)
                     refreshMemory()
                     toast("Preference deleted if it existed.")
                 }
@@ -108,9 +106,7 @@ class MainActivity : Activity() {
         val exportMemory = Button(this).apply {
             text = "Export non-sensitive preferences"
             setOnClickListener {
-                val export = preferences.all.toSortedMap().entries.joinToString("\n") {
-                    "${it.key}=${it.value}"
-                }
+                val export = memoryVault.getAll().toSortedMap().entries.joinToString("\n") { "${it.key}=${it.value}" }
                 if (export.isEmpty()) toast("There are no preferences to export.")
                 else shareText(export, "Export non-sensitive preferences")
             }
@@ -119,7 +115,7 @@ class MainActivity : Activity() {
         val clearMemory = Button(this).apply {
             text = "Delete all saved preferences"
             setOnClickListener {
-                preferences.edit().clear().apply()
+                memoryVault.clear()
                 refreshMemory()
                 toast("Local preferences cleared.")
             }
@@ -140,6 +136,11 @@ class MainActivity : Activity() {
         root.addView(clearMemory)
         val scroll = ScrollView(this).apply { addView(root) }
         setContentView(scroll)
+        try {
+            memoryVault.migratePlaintext()
+        } catch (_: Exception) {
+            toast("Could not securely migrate existing preferences. They were left unchanged.")
+        }
         refreshMemory()
     }
 
@@ -154,7 +155,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshMemory() {
-        val entries = preferences.all.toSortedMap()
+        val entries = memoryVault.getAll().toSortedMap()
         memoryList.text = if (entries.isEmpty()) "No saved preferences." else
             entries.entries.joinToString("\n") { "${it.key}: ${it.value}" }
     }
