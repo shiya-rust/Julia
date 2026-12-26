@@ -1,4 +1,7 @@
-const MEMORY_FORBIDDEN_KEYS = Set(["password", "token", "api_key", "secret", "recovery_code", "private_key"])
+const MEMORY_FORBIDDEN_KEYS = Set([
+    "password", "passphrase", "token", "api_key", "access_key", "secret",
+    "recovery_code", "private_key", "credential", "cookie", "authorization"
+])
 
 function memory_load(path::AbstractString)
     isfile(path) || return Dict{String,Any}("version"=>1, "items"=>Any[])
@@ -22,7 +25,9 @@ end
 function memory_add!(path::AbstractString, key::AbstractString, value::AbstractString;
                      source::AbstractString="user", confidence::Real=1.0)
     normalized = lowercase(replace(strip(key), ' ' => '_'))
-    any(term -> occursin(term, normalized), ("password", "token", "secret", "api_key", "recovery_code", "private_key")) && error("Credentials and secrets must not be stored in Julia memory")
+    segments = Set(split(normalized, r"[^a-z0-9]+"))
+    any(term -> term in segments, MEMORY_FORBIDDEN_KEYS) &&
+        error("Credential-like memory keys are not allowed")
     isempty(strip(key)) && error("Memory key cannot be empty")
     isempty(strip(value)) && error("Memory value cannot be empty")
     0 <= confidence <= 1 || error("confidence must be between 0 and 1")
@@ -55,4 +60,9 @@ function memory_delete!(path::AbstractString, key::AbstractString)
     filter!(item -> get(item, "key", "") != normalized, data["items"])
     memory_save(path, data)
     length(data["items"]) != before
+end
+
+function memory_clear!(path::AbstractString)
+    memory_save(path, Dict{String,Any}("version"=>1, "items"=>Any[]))
+    true
 end
