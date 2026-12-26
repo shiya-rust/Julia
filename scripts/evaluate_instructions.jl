@@ -52,6 +52,7 @@ println("assistant_token_loss=$loss")
 println("assistant_token_perplexity=$(exp(loss))")
 println("Manual review is required; automated semantic/safety scoring is not implemented.")
 if length(ARGS) == 3
+    mkpath(dirname(abspath(ARGS[3])))
     open(ARGS[3], "w") do io
         JSON.print(io, report, 2)
         println(io)
