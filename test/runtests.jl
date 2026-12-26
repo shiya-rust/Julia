@@ -162,6 +162,18 @@ end
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"unknown","arguments":{}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":7,"arguments":{}}""", registry)
+    @test_throws ErrorException parse_tool_call("{", registry)
+    @test_throws ErrorException parse_tool_call(raw"""[]""", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":[]}""", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"},"extra":true}""", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app"}""", registry)
+    @test !authorize_tool_call(proposed).allowed
+    disabled_registry = Dict("android.open_app" => ToolSpec("android.open_app",
+        :reversible_local, "Disabled app launch"; enabled=false,
+        allowed_arguments=["app"], required_arguments=["app"]))
+    disabled_call = parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"}}""",
+                                    disabled_registry)
+    @test !authorize_tool_call(disabled_call; permission_granted=true).allowed
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
