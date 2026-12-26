@@ -30,7 +30,7 @@ def stable_bucket(text: str) -> int:
     return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16) % 100
 
 
-def row_to_record(row: dict, split: str, revision: str, index: int) -> dict | None:
+def row_to_record(row: dict, split: str, revision: str, index: int, min_score: float) -> dict | None:
     instruction = str(row.get("instruction") or "").strip()
     extra = str(row.get("input") or "").strip()
     answer = str(row.get("output") or "").strip()
@@ -44,7 +44,7 @@ def row_to_record(row: dict, split: str, revision: str, index: int) -> dict | No
         score = float(score)
     except (TypeError, ValueError):
         return None
-    if score < MIN_JUDGE_SCORE:
+    if score < min_score:
         return None
     if str(row.get("quality_bucket", "")).upper() != "A":
         return None
@@ -99,21 +99,20 @@ def main() -> int:
     if "train" not in raw_splits:
         raise RuntimeError(f"Dataset has no train split: {sorted(raw_splits)}")
 
-    # Prefer publisher-provided validation/test splits. If only train exists,
-    # make deterministic, disjoint holdouts; the split policy is written to the report.
+    # Prefer publisher-provided validation/test splits. When one is absent,
+    # carve only that missing holdout from the publisher's train split.
+    has_validation = any(k in raw_splits for k in ("valid", "dev", "validation"))
+    has_test = "test" in raw_splits
     split_policy = "publisher-provided splits"
-    if "validation" not in raw_splits or "test" not in raw_splits:
-        split_policy = "deterministic SHA-256 holdout from publisher train split (90/5/5)"
-        raw_splits = {"train": raw_splits["train"]}
+    if not has_validation or not has_test:
+        split_policy = "publisher splits retained; missing holdout(s) deterministically carved from train"
     records = {name: [] for name in SPLITS}
     seen = set()
     rejected = Counter()
-    for raw_name, rows in raw_splits.items():
-        target_name = "validation" if raw_name in ("valid", "dev", "validation") else raw_name
-        if target_name not in records:
-            continue
+
+    def consume(rows, target_name):
         for index, row in enumerate(rows):
-            record = row_to_record(dict(row), target_name, args.revision, index)
+            record = row_to_record(dict(row), target_name, args.revision, index, args.min_judge_score)
             if record is None:
                 rejected["quality_or_missing_fields"] += 1
                 continue
@@ -124,12 +123,25 @@ def main() -> int:
             seen.add(key)
             records[target_name].append(record)
 
-    if split_policy.startswith("deterministic"):
+    consume(raw_splits["train"], "train")
+    for raw_name, rows in raw_splits.items():
+        if raw_name == "train":
+            continue
+        target_name = "validation" if raw_name in ("valid", "dev", "validation") else raw_name
+        if target_name in ("validation", "test"):
+            consume(rows, target_name)
+
+    if not has_validation or not has_test:
         source_records = records["train"]
-        records = {name: [] for name in SPLITS}
+        records["train"] = []
         for record in source_records:
             bucket = stable_bucket(record["id"])
-            destination = "train" if bucket < 90 else ("validation" if bucket < 95 else "test")
+            if not has_validation and not has_test:
+                destination = "train" if bucket < 90 else ("validation" if bucket < 95 else "test")
+            elif not has_validation:
+                destination = "train" if bucket < 95 else "validation"
+            else:
+                destination = "train" if bucket < 95 else "test"
             record["split"] = destination
             records[destination].append(record)
 
