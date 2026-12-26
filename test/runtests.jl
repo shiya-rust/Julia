@@ -135,7 +135,7 @@ end
         @test memory_clear!(path)
         @test isempty(memory_list(path))
     end
-    read_tool = ToolSpec("android.open_app", :read_only, "Launch a user-selected app";
+    read_tool = ToolSpec("android.open_app", :reversible_local, "Launch a user-selected app";
                          allowed_arguments=["app"], required_arguments=["app"])
     @test !tool_decision(read_tool).allowed
     @test tool_decision(read_tool; permission_granted=true).allowed
@@ -157,7 +157,7 @@ end
     proposed = parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"}}""", registry)
     @test proposed.spec.name == "android.open_app"
     @test proposed.arguments["app"] == "Calculator"
-    @test !authorize_tool_call(proposed; permission_granted=true).allowed
+    @test authorize_tool_call(proposed; permission_granted=true).allowed
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator","shell":"rm -rf /"}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"unknown","arguments":{}}""", registry)
@@ -165,7 +165,7 @@ end
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
-        num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=0)
+        num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=UInt64(0))
     @test profile.backend == :cpu
     @test profile.estimated_bytes > 0
     tied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
@@ -180,7 +180,7 @@ end
             num_attention_heads=2, intermediate_size=16)
         model = Transformer(cfg)
         save_checkpoint(checkpoint_path, model, nothing, 0, train_tokenizer("a b c"))
-        loaded = load_runtime_checkpoint(checkpoint_path, cfg; caps, reserve_bytes=0)
+        loaded = load_runtime_checkpoint(checkpoint_path, cfg; caps, reserve_bytes=UInt64(0))
         @test loaded.profile.backend == :cpu
     end
 end
