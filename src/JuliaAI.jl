@@ -11,6 +11,7 @@ include("training.jl")
 include("instruction_data.jl")
 include("memory.jl")
 include("tool_policy.jl")
+include("tool_protocol.jl")
 include("runtime.jl")
 
 export ModelConfig, TrainingConfig, RunConfig, load_config
@@ -20,7 +21,7 @@ export save_checkpoint, load_checkpoint, train!, train_instructions!
 export load_instruction_records, validate_instruction_record, validate_instruction_file
 export make_instruction_windows
 export memory_load, memory_save, memory_add!, memory_list, memory_get, memory_delete!
-export ToolSpec, tool_decision, validate_tool_arguments
+export ToolSpec, tool_decision, validate_tool_arguments, parse_tool_call, authorize_tool_call
 export RuntimeCapabilities, detect_runtime, estimate_model_memory, select_runtime_profile
 
 end
