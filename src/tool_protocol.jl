@@ -1,0 +1,19 @@
+function parse_tool_call(payload::AbstractString, registry::AbstractDict{<:AbstractString,ToolSpec})
+    call = try
+        JSON.parse(payload)
+    catch err
+        error("Invalid tool-call JSON: $(sprint(showerror, err))")
+    end
+    call isa AbstractDict || error("Tool call must be a JSON object")
+    Set(String.(keys(call))) == Set(["tool", "arguments"]) ||
+        error("Tool call must contain exactly tool and arguments")
+    name = String(call["tool"])
+    haskey(registry, name) || error("Tool is not registered: $name")
+    args = call["arguments"]
+    args isa AbstractDict || error("Tool arguments must be an object")
+    (spec=registry[name], arguments=Dict{String,Any}(String(k)=>v for (k,v) in args))
+end
+
+function authorize_tool_call(call; user_confirmed::Bool=false, permission_granted::Bool=false)
+    tool_decision(call.spec; user_confirmed, permission_granted)
+end
