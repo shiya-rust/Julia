@@ -17,14 +17,15 @@ The agreed growth path is 1M → 600M → 1B → 1.5B → 2B parameters. The cur
 - Reference CPU Transformer with differentiable rotary embeddings, deterministic initialization, tied/untied output embeddings, next-token training, checkpointing, evaluation, and a small autoregressive sampler / checkpoint chat CLI (`scripts/chat.jl`).
 - JSONL instruction-record validation and assistant-only masked target-window generation.
 - Supervised instruction fine-tuning loop with a separate optimizer stage and checkpoints.
-- Persistent TOML memory CRUD, individual/all-item deletion, and credential-like key rejection.
+- Persistent Julia-side TOML memory CRUD with atomic writes, private Unix file permissions, and credential-like key rejection; this file is not encrypted.
+- Android local preferences use AES-GCM encryption with an Android Keystore key, including best-effort migration from legacy plaintext preferences.
 - Tool risk classification, permission/confirmation decision gate, and per-tool allowed/required argument-name validation.
 - Conservative CPU capability probe and tied/untied-aware model-memory estimate.
-- Minimal Android Studio project shell that prepares prompts, shares drafts through Android's chooser, and provides local preference save/update/delete/export/clear controls.
+- Minimal Android Studio project shell that prepares prompts, shares drafts through Android's chooser, and provides encrypted local preference save/update/delete/export/clear controls.
 - 25 Julia-authored synthetic training and 11 held-out validation safety/agent-behavior examples.
 - A provenance-aware importer for a separately licensed Filipino/English instruction seed, with quality filters, deduplication, language metadata, train/validation/test separation, and an import report.
 
-Recent regression tests now cover rotary ordering, deterministic initialization, gradients, optimizer updates, checkpoint resume, untied embeddings, invalid configs, and UTF-8 byte fallback. GitHub Actions is queued; successful CI and physical-device tests are not yet confirmed. The Android app does not connect to Julia inference or operate Messenger/Discord directly. GPU/mobile backends, quantization, and automatic accelerator selection remain unimplemented.
+Recent regression tests now cover rotary ordering, deterministic initialization, gradients, optimizer updates, checkpoint resume, untied embeddings, invalid configs, and UTF-8 byte fallback. The Android debug APK has compiled in CI. The latest Julia test job failed at package loading due to an export-line syntax error; a fix has been pushed and a new CI run is queued. Physical-device tests are not yet confirmed. The Android app does not connect to Julia inference or operate Messenger/Discord directly. GPU/mobile backends, quantization, and automatic accelerator selection remain unimplemented.
 
 ## Teaching data
 See docs/TEACHING_CURRICULUM.md, docs/TEACHING_DATA_FORMAT.md, docs/INSTRUCTION_EVALUATION.md, docs/TOOL_PROTOCOL.md, schemas/instruction-record.schema.json, docs/TRAINING_READINESS.md, and docs/DATA_SOURCES.md.
@@ -46,8 +47,8 @@ The importer keeps publisher quality-A, clean-contamination examples above a con
 - A 1M model is a pipeline milestone, not a capable general-purpose assistant by itself.
 - Runtime capability probing currently selects CPU only.
 - The tool policy is a decision layer, not an OS sandbox or actual app executor.
-- Persistent memory is plain TOML, not encrypted; store only non-sensitive, user-approved information.
-- The Android scaffold uses the share chooser; it does not read messages, send silently, or connect to model inference. Local preferences remain plaintext SharedPreferences and must not contain secrets.
+- Julia-side persistent memory is plain TOML with restrictive file permissions, not encrypted; store only non-sensitive, user-approved information.
+- The Android scaffold uses the share chooser; it does not read messages, send silently, or connect to model inference. Android local preferences are encrypted with Android Keystore, but should still be limited to non-sensitive preferences and are not a password manager.
 - Do not claim Julia has been trained until training, checkpoint/resume, and held-out evaluation succeed.
 - Do not provision paid cloud resources without budget review and explicit approval.
 
