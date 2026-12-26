@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://julia-ai.invalid/schemas/device-observation.schema.json",
+  "title": "Julia normalized Android UI observation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "observation_id", "platform", "foreground_app", "screen", "elements"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "observation_id": {"type": "string", "minLength": 1, "maxLength": 80},
+    "platform": {"const": "android"},
+    "foreground_app": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["app_id", "app_label"],
+      "properties": {
+        "app_id": {"type": "string", "maxLength": 200},
+        "app_label": {"type": "string", "maxLength": 80}
+      }
+    },
+    "screen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["screen_type", "summary"],
+      "properties": {
+        "screen_type": {"type": "string", "enum": ["unknown", "home", "list", "conversation", "channel", "thread", "search", "settings", "dialog", "form"]},
+        "summary": {"type": "string", "maxLength": 500}
+      }
+    },
+    "elements": {
+      "type": "array",
+      "maxItems": 120,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["handle", "role", "label", "enabled", "clickable", "scrollable"],
+        "properties": {
+          "handle": {"type": "string", "minLength": 1, "maxLength": 80},
+          "role": {"type": "string", "enum": ["button", "tab", "text", "text_field", "list", "list_item", "container", "menu_item", "image", "unknown"]},
+          "label": {"type": "string", "maxLength": 240},
+          "enabled": {"type": "boolean"},
+          "clickable": {"type": "boolean"},
+          "scrollable": {"type": "boolean"},
+          "selected": {"type": "boolean"},
+          "sensitive": {"type": "boolean"}
+        }
+      }
+    },
+    "redactions_applied": {"type": "array", "items": {"type": "string", "maxLength": 80}, "maxItems": 20}
+  }
+}
