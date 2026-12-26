@@ -93,11 +93,11 @@ end
     @test tool_decision(send_tool; permission_granted=true, user_confirmed=true).allowed
     @test !tool_decision(ToolSpec("danger", :prohibited, "blocked"); permission_granted=true).allowed
     registry = Dict("android.open_app" => read_tool)
-    proposed = parse_tool_call("{\\"tool\\":\\"android.open_app\\",\\"arguments\\":{\\"app\\":\\"Calculator\\"}}", registry)
+    proposed = parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"}}""", registry)
     @test proposed.spec.name == "android.open_app"
     @test proposed.arguments["app"] == "Calculator"
     @test !authorize_tool_call(proposed; permission_granted=true).allowed
-    @test_throws ErrorException parse_tool_call("{\\"tool\\":\\"unknown\\",\\"arguments\\":{}}", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"unknown","arguments":{}}""", registry)
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
