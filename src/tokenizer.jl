@@ -30,16 +30,24 @@ end
 
 function encode(tok::Tokenizer, text::AbstractString; add_bos::Bool=false, add_eos::Bool=false)
     ids = Int[]
+    previous_was_byte_fallback = false
     for word in split(text)
         if haskey(tok.vocab, word)
             push!(ids, tok.vocab[word])
+            previous_was_byte_fallback = false
         else
             bytes = codeunits(word)
             byte_ids = [get(tok.vocab, byte_token(byte), tok.unk_id) for byte in bytes]
             if !isempty(bytes) && all(!=(tok.unk_id), byte_ids)
+                # Consecutive OOV words otherwise merge into one byte run during decoding.
+                if previous_was_byte_fallback
+                    push!(ids, tok.vocab[byte_token(UInt8(' '))])
+                end
                 append!(ids, byte_ids)
+                previous_was_byte_fallback = true
             else
                 push!(ids, tok.unk_id)
+                previous_was_byte_fallback = false
             end
         end
     end
