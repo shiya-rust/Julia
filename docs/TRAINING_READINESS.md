@@ -1,70 +1,74 @@
 # Julia training and assistant readiness
 
-This checklist separates model training, portable inference, and assistant application readiness.
+This checklist separates a tested reference training pipeline from a trained model, portable inference, and a production assistant.
 
-## 1. Model implementation and 1M gate
-- [x] Reference decoder-only Transformer blocks exist.
-- [x] Parameter counting and tied embeddings exist.
-- [x] Random initialization is used by the current training path.
-- [ ] Verify finite forward outputs, loss, and gradients in CI.
-- [ ] Verify optimizer updates parameters.
-- [ ] Verify model and optimizer checkpoint save/reload/resume.
-- [ ] Run a tiny-model overfit test.
-- [ ] Confirm successful CI on the latest branch commit.
-- [ ] Complete end-to-end tiny training and held-out evaluation.
-- [ ] Verify the 1M configuration on the intended host.
+## 1. Model implementation and Julia-1M gate
 
-## 2. Data governance
-- [x] Define instruction JSONL schema and synthetic starter examples.
-- [ ] Record source URL, revision, license, terms, source IDs, collection date, and hashes for external sources.
-- [ ] Inspect source-specific restrictions before downloading.
-- [ ] Exclude private conversations, credentials, and personal files unless exact use is approved.
-- [ ] Normalize, deduplicate, split by source/document, and freeze manifests.
-- [ ] Keep large corpora and checkpoints outside Git.
+- [x] Reference decoder-only Transformer and parameter counter.
+- [x] Deterministic initialization, forward pass, loss, and gradient checks.
+- [x] Optimizer update and checkpoint save/load/resume regression tests.
+- [x] Exact Julia-1M configuration test (1,003,648 parameters).
+- [x] Latest completed CI run passes Julia and Android build jobs.
+- [ ] End-to-end CLI training/checkpoint/evaluation/chat smoke job (added to CI; awaiting its run).
+- [ ] Controlled CPU training run on the intended host.
+- [ ] Held-out quality and manual sample review after a real training run.
 
-## 3. Instruction tuning
-- [x] Add JSONL validation and split checks.
-- [x] Add assistant-only target masks and reference SFT loop.
-- [x] Add synthetic train and validation examples.
-- [ ] Run schema and SFT tests in CI.
-- [ ] Improve tokenizer beyond whitespace and verify instruction vocabulary coverage.
-- [ ] Add reviewed examples for every curriculum stage.
-- [ ] Add licensed, source-reviewed instruction data after governance checks.
-- [ ] Evaluate intent, constraints, tool choice, confirmation, and verification.
+## 2. Data governance and quality
+
+- [x] Instruction JSONL schema, synthetic starter examples, and split validation.
+- [x] Licensed Filipino/English seed importer with provenance, quality filters, deduplication, and deterministic split handling.
+- [x] Text-corpus preparation with deduplication and train/validation/test manifest.
+- [ ] Human review of all instruction and validation examples used for a release.
+- [ ] Large, license-reviewed next-token pretraining corpus with immutable source revisions and hashes.
+- [ ] Freeze and publish reproducible dataset manifests outside Git for large corpora.
+- [ ] Replace word-level tokenizer with a benchmarked subword tokenizer before serious scaling.
+
+## 3. Instruction tuning and evaluation
+
+- [x] JSONL validation and assistant-only target masks.
+- [x] Reference SFT loop and checkpoint resume tests.
+- [x] Diagnostic assistant-token loss/perplexity and generated-sample report.
+- [ ] Larger, human-reviewed instruction data and held-out evaluation.
+- [ ] Manual scoring of instruction following, factuality, safety, tool boundaries, and language quality.
+- [ ] Automated semantic/safety evaluation validated against human labels.
 
 ## 4. Portable inference and hardware
-- [x] Add initial CPU capability probe and conservative model-memory estimate.
-- [ ] Detect accelerator, VRAM/unified memory, drivers, and runtime versions.
-- [ ] Implement versioned model artifact manifests.
-- [ ] Implement backend selection with verified CPU fallback.
-- [ ] Test CPU inference and numerical parity.
-- [ ] Add CUDA, mobile, AMD, and Apple backends only with real device tests.
-- [ ] Implement INT8/INT4 with quality regression tests.
 
-## 5. Assistant tools and memory
-- [x] Add initial tool risk classification and permission/confirmation functions.
-- [x] Add basic persistent TOML memory CRUD.
-- [x] Add Android prompt/draft share-chooser scaffold and Gradle project configuration.
-- [ ] Implement strict tool execution isolation and per-adapter argument schemas.
-- [ ] Implement trusted confirmation UI and action audit.
-- [ ] Add narrowly allowlisted terminal commands and isolated working directories.
-- [ ] Add cancellation, timeout, bounded retry, and idempotency.
-- [ ] Verify real tool results before reporting completion.
-- [ ] Add protected memory storage and view/edit/export/delete controls to Android.
-- [ ] Add authenticated inference client and explicit local/remote status.
-- [ ] Add authorized messaging integrations with confirmation before sending.
-- [ ] Build and test Android app on physical devices.
+- [x] CPU capability report and conservative memory estimate.
+- [x] Checkpoint SHA-256, size, parameter-count, and architecture validation.
+- [x] CPU is explicitly identified as the only implemented reference backend.
+- [ ] Accelerator and driver discovery with verified backend self-tests.
+- [ ] Runtime selection with memory reservation and graceful CPU fallback.
+- [ ] CUDA, AMD, Apple, Android CPU/GPU/NPU backends with real-device tests.
+- [ ] Quantization/mixed precision with quality and performance regression tests.
+- [ ] Portable non-Julia checkpoint format and tokenizer/runtime compatibility manifest.
 
-## 6. 600M and larger model gates
-- [ ] Confirm exact parameter count.
-- [ ] Run tiny forward/backward tests on target GPU.
-- [ ] Measure optimizer, activation, temporary-buffer, and runtime memory.
-- [ ] Verify resumable checkpoints and held-out quality.
-- [ ] Review cloud price and obtain account-holder approval before paid compute.
+## 5. Assistant tools, memory, and Android
 
-## 7. Release gates
-- Training-ready only after data, tokenizer, training, checkpoint, resume, and evaluation gates pass.
-- Portable-inference-ready only for devices/backends that pass load, inference, memory, and correctness tests.
-- Assistant-ready only after permissioned tools, memory controls, verification, Android integration, and safety tests pass.
+- [x] Tool proposal parsing, payload bounds, argument allowlists, risk classes, and confirmation decision logic.
+- [x] Julia-side persistent TOML memory CRUD with atomic writes and owner-only Unix permissions.
+- [x] Android Keystore AES-GCM local preference storage and debug APK CI build.
+- [ ] Tool executor with per-adapter schemas, process isolation, and narrow permissions.
+- [ ] Trusted confirmation UI, cancellation, timeout, idempotency, and action audit.
+- [ ] Authenticated inference service/client with explicit local/remote status.
+- [ ] Android inference integration and physical-device tests.
+- [ ] Android memory management UI with complete view/edit/export/delete verification.
+- [ ] Official/authorized app integrations; external communications require explicit confirmation.
 
-A falling training loss alone does not establish useful assistant behavior.
+## 6. Larger model stages
+
+- [ ] Confirm exact parameter count for each architecture.
+- [ ] Validate optimizer/activation/temporary memory and throughput on target hardware.
+- [ ] Complete training, checkpoint resume, held-out evaluation, and manual quality review at each stage.
+- [ ] Obtain explicit budget approval before any paid cloud or accelerator use.
+
+## Release interpretation
+
+- **Configuration-tested:** model dimensions, forward path, and gradients pass tests.
+- **Smoke-training-ready:** end-to-end training and checkpoint CLI path passes on a controlled test fixture.
+- **Experimentally trained:** a real run produced a checkpoint and reproducible evaluation report.
+- **Assistant-quality:** human-reviewed held-out tasks meet documented quality and safety thresholds.
+- **Portable-inference-ready:** each claimed device/backend passes load, correctness, memory, and performance tests.
+- **Assistant-ready:** trusted tools, confirmation, memory controls, verification, and Android integration pass end-to-end tests.
+
+A passing unit test, falling training loss, or compiled APK alone does not establish assistant quality or production readiness.
