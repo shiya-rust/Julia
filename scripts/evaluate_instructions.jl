@@ -1,0 +1,15 @@
+#!/usr/bin/env julia
+using JuliaAI
+length(ARGS) == 2 || error("Usage: julia --project=. scripts/evaluate_instructions.jl CHECKPOINT.jls VALIDATION.jsonl")
+saved = load_checkpoint(ARGS[1])
+saved.tokenizer === nothing && error("Checkpoint has no tokenizer")
+records = load_instruction_records(ARGS[2]; expected_split="validation")
+windows = make_instruction_windows(records, saved.tokenizer, 32)
+loss = evaluate_instruction_loss(saved.model, windows)
+stages = sort!(unique(String(r["stage"]) for r in records))
+println("examples=$(length(records))")
+println("supervised_windows=$(length(windows))")
+println("stages=$(join(stages, ", "))")
+println("assistant_token_loss=$loss")
+println("assistant_token_perplexity=$(exp(loss))")
+println("Note: loss/perplexity measures next-token fit, not task success or tool safety.")
