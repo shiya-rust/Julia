@@ -14,13 +14,20 @@ function memory_load(path::AbstractString)
 end
 
 function memory_save(path::AbstractString, data::AbstractDict)
-    mkpath(dirname(abspath(path)))
-    tmp = path * ".tmp"
-    open(tmp, "w") do io
+    target = abspath(path)
+    directory = dirname(target)
+    mkpath(directory)
+    tmp, io = mktemp(directory)
+    try
         TOML.print(io, data)
         flush(io)
+        close(io)
+        Sys.isunix() && chmod(tmp, 0o600)
+        mv(tmp, target; force=true)
+    finally
+        isopen(io) && close(io)
+        isfile(tmp) && rm(tmp; force=true)
     end
-    mv(tmp, path; force=true)
     path
 end
 
