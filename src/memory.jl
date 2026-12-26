@@ -22,7 +22,7 @@ end
 function memory_add!(path::AbstractString, key::AbstractString, value::AbstractString;
                      source::AbstractString="user", confidence::Real=1.0)
     normalized = lowercase(replace(strip(key), ' ' => '_'))
-    normalized in MEMORY_FORBIDDEN_KEYS && error("Credentials and secrets must not be stored in Julia memory")
+    any(term -> occursin(term, normalized), ("password", "token", "secret", "api_key", "recovery_code", "private_key")) && error("Credentials and secrets must not be stored in Julia memory")
     isempty(strip(key)) && error("Memory key cannot be empty")
     isempty(strip(value)) && error("Memory value cannot be empty")
     0 <= confidence <= 1 || error("confidence must be between 0 and 1")
@@ -31,7 +31,7 @@ function memory_add!(path::AbstractString, key::AbstractString, value::AbstractS
     filter!(item -> get(item, "key", "") != normalized, items)
     push!(items, Dict{String,Any}("key"=>normalized, "value"=>String(value),
         "source"=>String(source), "confidence"=>Float64(confidence),
-        "updated_at"=>string(now(UTC))))
+        "updated_at"=>string(Dates.now(Dates.UTC))))
     memory_save(path, data)
     normalized
 end
