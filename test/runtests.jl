@@ -35,6 +35,9 @@ using Test, JuliaAI, Flux
     same_seed_model = Transformer(cfg; seed=42)
     @test model.blocks[1].q.weight == same_seed_model.blocks[1].q.weight
     @test size(model([1,2,3])) == (16,3)
+    generated = generate(model, tok, "alpha"; max_new_tokens=2, temperature=0)
+    @test length(generated) <= 2
+    @test all(id -> 1 <= id <= cfg.vocab_size, generated)
     @test parameter_count(model) > 0
     gradients = Flux.gradient(model) do current
         JuliaAI.batch_loss(current, [1,2,3], [2,3,4])
