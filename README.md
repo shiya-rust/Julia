@@ -14,7 +14,7 @@ See docs/ASSISTANT_BLUEPRINT.md, docs/HARDWARE_PORTABILITY.md, and android/READM
 The agreed growth path is 1M → 600M → 1B → 1.5B → 2B parameters. The current target is a randomly initialized 1M decoder-only Transformer for pipeline experiments. Larger stages require the preceding stage's training, checkpoint, resume, and held-out evaluation gates to pass. Julia is the primary implementation language; Python is supporting-only.
 
 ## Implemented foundations on this branch
-- Reference CPU Transformer with differentiable rotary embeddings, deterministic initialization, tied/untied output embeddings, next-token training, checkpointing, and evaluation.
+- Reference CPU Transformer with differentiable rotary embeddings, deterministic initialization, tied/untied output embeddings, next-token training, checkpointing, evaluation, and a small autoregressive sampler / checkpoint chat CLI (`scripts/chat.jl`).
 - JSONL instruction-record validation and assistant-only masked target-window generation.
 - Supervised instruction fine-tuning loop with a separate optimizer stage and checkpoints.
 - Persistent TOML memory CRUD, individual/all-item deletion, and credential-like key rejection.
