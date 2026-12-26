@@ -76,7 +76,8 @@ function make_instruction_windows(records, tokenizer::Tokenizer, sequence_length
         ids, assistant_mask = instruction_tokens(record, tokenizer)
         length(ids) >= 2 || continue
         for first in 1:sequence_length:length(ids)-1
-            last = min(first + sequence_length, length(ids)-1)
+            # Keep model input and target windows within the configured context length.
+            last = min(first + sequence_length - 1, length(ids)-1)
             x = ids[first:last]
             y = [assistant_mask[i+1] ? ids[i+1] : 0 for i in first:last]
             any(x -> x != 0, y) && push!(windows, (x, y))
