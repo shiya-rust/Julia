@@ -86,6 +86,7 @@ function train!(model, ids, cfg::TrainingConfig;
 end
 
 function evaluate_instruction_loss(model, windows)
+    isempty(windows) && error("No supervised validation windows")
     losses = [batch_loss(model, x, y) for (x,y) in windows]
     sum(losses) / length(losses)
 end
@@ -103,9 +104,12 @@ function train_instructions!(model, tokenizer::Tokenizer, records, cfg::Training
         state = Optimisers.setup(opt, model)
     else
         saved = resume isa AbstractString ? load_checkpoint(resume) : resume
+        get(saved.metadata, "stage", "") == "instruction" ||
+            error("Instruction resume requires an instruction-stage checkpoint")
         model, state, step = saved.model, saved.optimizer, saved.step
         best_loss = get(saved.metadata, "best_validation_loss", Inf)
     end
+    mkpath(cfg.checkpoint_dir)
     while step < cfg.steps
         x, y = rand(rng, windows)
         grads = Flux.gradient(model) do current
