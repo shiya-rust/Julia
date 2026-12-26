@@ -1,6 +1,6 @@
 # Android app understanding: Discord and Messenger
 
-Status: synthetic training-data foundation plus an optional read-only Android accessibility observer. Navigation actions and model integration are not implemented yet.
+Status: synthetic training-data foundation plus an optional read-only Android accessibility observer. The Android observer build is being checked in CI. Navigation actions, content interpretation, and model integration are not implemented yet.
 
 ## Goal
 
@@ -8,8 +8,8 @@ Teach Julia to understand Android application screens, navigate safely, and veri
 
 ## Architecture
 
-1. **Android observation adapter** — optional user-enabled AccessibilityService reads the current foreground window's accessibility nodes. It exposes only visible, relevant UI metadata: app package, screen label, element text/description, role, enabled/clickable/scrollable state, and a short-lived element handle. A screenshot/OCR adapter may be added later for custom-drawn controls.
-2. **Normalizer and privacy filter** — converts the Android tree into a bounded JSON observation. Redacts password fields, one-time codes, authentication tokens, and user-designated private content. Never stores full accessibility trees or screenshots by default.
+1. **Android observation adapter (implemented, structural only)** — the optional user-enabled AccessibilityService is restricted to Discord and Messenger. It emits the foreground app identity and bounded metadata for visible interactive controls: resource-ID-derived label, coarse role, enabled/clickable/scrollable/selected state, and a short-lived handle. It does not expose visible text, descriptions, channel names, contact names, or message bodies. A screenshot/OCR adapter is not implemented.
+2. **Normalizer and privacy filter (basic)** — produces a bounded JSON snapshot in process memory. Password status is marked when available, while visible text and descriptions are omitted entirely. No full accessibility tree, screenshot, message body, or observation history is persisted by this adapter.
 3. **Julia planner** — interprets the user's goal and current observation, then proposes one bounded action at a time.
 4. **Policy gate** — validates the proposed action against an allowlisted app adapter and tool schema. The model never receives Android privileges.
 5. **Executor** — Android performs only an approved action and returns a fresh observation.
@@ -63,4 +63,4 @@ Every action must include the observation ID it was based on. Element handles ex
 
 ## Current limitations
 
-The Android project now includes an optional AccessibilityService restricted to Discord and Messenger package IDs. It emits a bounded, in-memory structural snapshot of interactive controls and deliberately excludes visible message text, contact/channel names, screenshots, notifications, and credentials. The companion app provides a button to open Android Accessibility settings and a structural preview. The service is observe-only: it cannot tap, type, scroll, send, or invoke Julia inference. Screenshot/OCR, user-requested content reading, action execution, and a trained app-using model are not implemented. The current Julia tokenizer and training loop are not yet optimized for structured UI/action traces. Do not claim full device-control capability until Android build and physical-device tests pass.
+The Android project includes an optional AccessibilityService restricted to Discord and Messenger package IDs. It emits a bounded, in-memory structural snapshot of interactive controls using resource-ID-derived labels and coarse roles. It deliberately excludes visible text and descriptions, message bodies, contact/channel names, screenshots, notifications, and credentials. The companion app provides a button to open Android Accessibility settings and a structural preview. The service is observe-only: it cannot tap, type, scroll, send, or invoke Julia inference. Screenshot/OCR, user-requested content reading, action execution, and a trained app-using model are not implemented. The synthetic action examples describe target behavior; they do not mean those Android tools exist yet. The current Julia tokenizer and training loop are not yet optimized for structured UI/action traces. Do not claim full device-control capability until Android build and physical-device tests pass.
