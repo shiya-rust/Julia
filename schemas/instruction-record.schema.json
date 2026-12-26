@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/julia/instruction-record.schema.json",
+  "$id": "urn:julia:instruction-record:1",
   "title": "Julia Instruction Record",
   "type": "object",
   "additionalProperties": false,
