@@ -66,3 +66,79 @@ function load_runtime_checkpoint(path::AbstractString, config::ModelConfig;
     (model=saved.model, tokenizer=saved.tokenizer, checkpoint=saved,
      capabilities=caps, profile=profile)
 end
+
+
+function checkpoint_sha256(path::AbstractString)
+    isfile(path) || error("Checkpoint file not found: $path")
+    open(path, "r") do io
+        bytes2hex(SHA.sha256(io))
+    end
+end
+
+function write_model_manifest(manifest_path::AbstractString, checkpoint_path::AbstractString)
+    saved = load_checkpoint(checkpoint_path)
+    model = saved.model
+    config = model.config
+    manifest = Dict{String,Any}(
+        "manifest_version" => 1,
+        "model_family" => "JuliaAI decoder-only reference transformer",
+        "artifact_format" => "Julia Serialization",
+        "checkpoint_file" => basename(checkpoint_path),
+        "checkpoint_sha256" => checkpoint_sha256(checkpoint_path),
+        "checkpoint_bytes" => filesize(checkpoint_path),
+        "parameter_count" => parameter_count(model),
+        "tokenizer_vocab_size" => saved.tokenizer === nothing ? 0 : length(saved.tokenizer.inverse),
+        "vocab_size" => config.vocab_size,
+        "hidden_size" => config.hidden_size,
+        "num_layers" => config.num_layers,
+        "num_attention_heads" => config.num_attention_heads,
+        "intermediate_size" => config.intermediate_size,
+        "tie_embeddings" => config.tie_embeddings,
+        "backend" => "cpu-reference",
+        "precision" => "fp32",
+        "verified_accelerators" => String[]
+    )
+    target = abspath(manifest_path)
+    mkpath(dirname(target))
+    tmp, io = mktemp(dirname(target))
+    try
+        TOML.print(io, manifest)
+        flush(io)
+        close(io)
+        Sys.isunix() && chmod(tmp, 0o600)
+        mv(tmp, target; force=true)
+    finally
+        isopen(io) && close(io)
+        isfile(tmp) && rm(tmp; force=true)
+    end
+    target
+end
+
+function validate_model_manifest(manifest_path::AbstractString, checkpoint_path::AbstractString;
+                                 expected_config=nothing)
+    isfile(manifest_path) || error("Model manifest not found: $manifest_path")
+    manifest = TOML.parsefile(manifest_path)
+    get(manifest, "manifest_version", 0) == 1 ||
+        error("Unsupported model manifest version")
+    get(manifest, "checkpoint_sha256", "") == checkpoint_sha256(checkpoint_path) ||
+        error("Checkpoint SHA-256 does not match the model manifest")
+    get(manifest, "checkpoint_bytes", -1) == filesize(checkpoint_path) ||
+        error("Checkpoint size does not match the model manifest")
+    saved = load_checkpoint(checkpoint_path)
+    get(manifest, "parameter_count", -1) == parameter_count(saved.model) ||
+        error("Checkpoint parameter count does not match the model manifest")
+    config = saved.model.config
+    for field in (:vocab_size, :hidden_size, :num_layers, :num_attention_heads,
+                  :intermediate_size, :tie_embeddings)
+        get(manifest, String(field), nothing) == getfield(config, field) ||
+            error("Checkpoint configuration does not match manifest field $field")
+    end
+    if expected_config !== nothing
+        for field in (:vocab_size, :hidden_size, :num_layers, :num_attention_heads,
+                      :intermediate_size, :tie_embeddings)
+            getfield(expected_config, field) == getfield(config, field) ||
+                error("Checkpoint configuration does not match requested field $field")
+        end
+    end
+    manifest
+end
