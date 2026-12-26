@@ -26,7 +26,9 @@ function memory_add!(path::AbstractString, key::AbstractString, value::AbstractS
                      source::AbstractString="user", confidence::Real=1.0)
     normalized = lowercase(replace(strip(key), ' ' => '_'))
     segments = Set(split(normalized, r"[^a-z0-9]+"))
-    any(term -> term in segments, MEMORY_FORBIDDEN_KEYS) &&
+    compact = replace(normalized, "_" => "")
+    any(term -> term in segments || occursin(replace(term, "_" => ""), compact),
+        MEMORY_FORBIDDEN_KEYS) &&
         error("Credential-like memory keys are not allowed")
     isempty(strip(key)) && error("Memory key cannot be empty")
     isempty(strip(value)) && error("Memory value cannot be empty")
