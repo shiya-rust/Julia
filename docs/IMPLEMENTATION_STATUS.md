@@ -1,52 +1,46 @@
 # Implementation status
 
-This document describes the code on the `implementation/600m-core` branch.
+This document describes code on the implementation/600m-core branch. Implementation does not imply tests have passed.
 
-## Implemented in this branch
-
+## Implemented code
 - Julia package entry point and TOML configuration loader.
-- Deterministic baseline whitespace tokenizer with save/load.
+- Deterministic baseline whitespace tokenizer with save/load and reserved chat-role markers.
 - Text corpus loading and next-token window helper.
-- Reference decoder-only Transformer with causal multi-head attention, GELU MLP, RMS normalization, and tied token/output embeddings.
-- Parameter counting.
-- AdamW training loop, random initialization, periodic checkpoints, and resume loading.
-- Held-out next-token loss/perplexity script.
-- Tiny CPU correctness-test profile and approximately 1M-parameter phone experiment profile.
-- GitHub Actions Julia test workflow.
-- Assistant architecture, hybrid autonomy/execution/memory design, and action-safety specification.
-- Hardware portability specification covering capability detection, backend selection, and model artifact manifests.
-- Teaching curriculum, JSONL instruction-record contract, and JSON Schema for future instruction examples.
+- Reference decoder-only Transformer, parameter counting, AdamW training loop, checkpointing, and resume.
+- JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
+- Synthetic starter train and validation instruction JSONL files.
+- Persistent TOML memory CRUD with provenance/confidence and basic credential-like key rejection.
+- Tool risk classes, permission gate, and explicit confirmation decision for consequential actions.
+- CPU runtime capability probe and conservative model memory estimate.
+- Minimal Android Studio app scaffold for prompt preview and user-mediated sharing.
+- Architecture, hardware portability, teaching curriculum, and readiness specifications.
 
 ## Not yet implemented or verified
-
-The code is a correctness-oriented first implementation, not a completed assistant or a benchmarked large-model training system.
-
-- CI and a successful end-to-end training run have not yet been verified for the latest repository state.
-- The reference attention path is unoptimized and not suitable for long 600M runs.
-- CUDA/GPU, Metal, ROCm, Android/mobile acceleration, mixed precision, quantization, and automatic backend selection are not implemented.
-- The baseline tokenizer is whitespace-based, not a production subword tokenizer.
-- The current training script performs next-token training only. It does not parse the new instruction JSONL schema or perform supervised instruction tuning.
-- Android app integration, accessibility bridge, terminal tool isolation, Messenger/Discord adapters, AI-app orchestration, persistent memory service, permissions UI, audit service, and tool verification are not implemented.
-- The current checkpoint path needs successful end-to-end validation, including optimizer-state resume.
+- Latest GitHub Actions result has not been confirmed successful.
+- No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
+- The whitespace tokenizer is not production subword tokenization; out-of-vocabulary instruction words map to the unknown token.
+- SFT is an initial reference loop with no quality or scaling benchmark.
+- CUDA/GPU, Metal, ROCm, Android mobile acceleration, mixed precision, quantization, and automatic accelerator selection are not implemented.
+- Runtime probe reports CPU only; memory estimates are approximate.
+- Tool policy does not execute actions and is not a security sandbox.
+- Persistent memory is plain TOML, not encrypted.
+- Android app does not connect to Julia inference, terminal tools, accessibility, Messenger, or Discord. It has not been built or tested on a phone.
+- No production task planner, tool executor, audit service, or end-to-end verification loop exists.
 
 ## Product decisions
+Hybrid autonomy; hybrid Android/cloud execution; persistent editable user-controlled memory; portable model artifacts with CPU fallback.
 
-- Hybrid autonomy: safe, scoped actions may run independently; consequential external actions require explicit confirmation.
-- Hybrid execution: Android owns local phone interaction; compatible devices or cloud hosts may perform inference/training.
-- Persistent memory: editable, exportable, and user-controlled; separate from model weights.
-- Portability: select only verified hardware backends, with CPU fallback where supported.
-
-## Current next gates
-
+## Next gates
 1. Run CI and tiny CPU forward/backward/update tests.
 2. Verify checkpoint save, reload, resume, and held-out evaluation.
-3. Verify the 1M configuration's exact parameter count and run a small approved experiment only after hardware/budget approval.
-4. Implement a supervised instruction-tuning pipeline that consumes the documented JSONL schema; add schema validation and held-out evaluation.
-5. Implement and test a structured tool protocol and policy gate before any real app control.
-6. Implement persistent memory with user controls and privacy tests.
-7. Implement hardware detection and one verified accelerated backend at a time.
-8. Build the Android bridge and app adapters with explicit permissions and confirmation screens.
-9. Reassess hardware, storage, and budget before 600M training.
+3. Verify JSONL validation and assistant-only masked SFT on a tiny model.
+4. Improve whitespace tokenization and verify vocabulary coverage.
+5. Implement strict tool execution isolation, trusted confirmation UI, cancellation, and audit.
+6. Implement persistent memory UI and privacy controls.
+7. Build and test Android app on a physical device.
+8. Implement inference endpoint/client and verify CPU portability.
+9. Implement and benchmark one accelerator backend at a time.
+10. Reassess hardware, storage, and budget before 600M training.
 
-Do not describe Julia as trained, Android-capable, GPU-ready, or ready for autonomous task execution until the relevant tests pass. No installation or training is part of this documentation update.
+Do not describe Julia as trained, Android-capable, GPU-ready, or ready for autonomous task execution until the relevant tests pass.
