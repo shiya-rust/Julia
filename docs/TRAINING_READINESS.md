@@ -8,8 +8,10 @@ This checklist separates a tested reference training pipeline from a trained mod
 - [x] Deterministic initialization, forward pass, loss, and gradient checks.
 - [x] Optimizer update and checkpoint save/load/resume regression tests.
 - [x] Exact Julia-1M configuration test (1,003,648 parameters).
-- [x] Latest completed CI run passes Julia and Android build jobs.
-- [ ] End-to-end CLI training/checkpoint/evaluation/chat smoke job (added to CI; awaiting its run).
+- [x] CPU training CLI writes a SHA-256/size/architecture manifest beside its final checkpoint.
+- [x] Standalone CPU inference CLI validates the manifest, checks the runtime memory estimate, and performs bounded greedy generation.
+- [x] CI exercises end-to-end CLI training, checkpoint/manifest verification, held-out evaluation, one-shot inference, and interactive chat.
+- [ ] End-to-end CI run passes with the new training and inference commands.
 - [ ] Controlled CPU training run on the intended host.
 - [ ] Held-out quality and manual sample review after a real training run.
 
@@ -34,8 +36,9 @@ This checklist separates a tested reference training pipeline from a trained mod
 
 ## 4. Portable inference and hardware
 
-- [x] CPU capability report and conservative memory estimate.
+- [x] CPU capability report and conservative model-memory estimate.
 - [x] Checkpoint SHA-256, size, parameter-count, and architecture validation.
+- [x] Standalone manifest-validated CPU inference CLI (scripts/infer.jl).
 - [x] CPU is explicitly identified as the only implemented reference backend.
 - [ ] Accelerator and driver discovery with verified backend self-tests.
 - [ ] Runtime selection with memory reservation and graceful CPU fallback.
@@ -65,7 +68,7 @@ This checklist separates a tested reference training pipeline from a trained mod
 ## Release interpretation
 
 - **Configuration-tested:** model dimensions, forward path, and gradients pass tests.
-- **Smoke-training-ready:** end-to-end training and checkpoint CLI path passes on a controlled test fixture.
+- **Smoke-training-ready:** end-to-end training, checkpoint manifest, evaluation, and inference commands pass on a controlled test fixture.
 - **Experimentally trained:** a real run produced a checkpoint and reproducible evaluation report.
 - **Assistant-quality:** human-reviewed held-out tasks meet documented quality and safety thresholds.
 - **Portable-inference-ready:** each claimed device/backend passes load, correctness, memory, and performance tests.
