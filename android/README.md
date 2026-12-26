@@ -1,45 +1,27 @@
-# Julia Android companion — integration contract
+# Julia Android companion
 
-Status: interface specification and scaffold only. This directory is not yet a buildable Android Studio project and has not been tested on a physical device.
+Status: a minimal Android Studio project scaffold is committed. It provides a local text-entry screen and Android's user-mediated share chooser for AI prompts or message drafts. It is not yet connected to Julia inference, a terminal, accessibility services, Messenger, or Discord APIs. It has not been built or tested on a physical device.
 
-## Responsibilities
+## Build
 
-The Android application owns:
-- Runtime permission prompts and revocation.
-- Local task preview and confirmation UI.
-- User-visible status for local versus remote inference.
-- Accessibility-service enablement only after the user explicitly enables it in Android Settings.
-- Local memory view/edit/export/delete controls.
-- Stop/cancel control for active tasks.
+Open the `android/` directory in Android Studio with Android SDK 35 and a compatible JDK/Gradle installation. Build the `:app` debug variant. No Gradle wrapper is committed yet.
 
-The model process never receives Android permissions directly. All device actions go through a narrow adapter owned by the Android app.
+## Current behavior
 
-## Planned adapter operations
+- Enter a task or draft.
+- Prepare an AI prompt or share a message draft.
+- Android displays its chooser; the user selects the destination and completes any sending/submission inside that app.
+- No silent sending, private-message scraping, notification reading, or account access.
+- No special Android permissions are requested by this scaffold.
 
-| Operation | Default policy |
-|---|---|
-| Launch an installed app by package chosen by user | Permissioned low-risk |
-| Read a user-selected screen or shared text | Explicit user action |
-| Create a message draft | Local reversible |
-| Send a Messenger/Discord message | Show destination and exact text; confirm |
-| Submit a prompt to another AI app | Show destination and exact prompt; confirm |
-| Delete content or change security settings | Explicit confirmation; prefer native app UI |
-| Terminal command | Allowlist only; no arbitrary shell |
+## Next implementation steps
 
-Do not scrape private messages or bypass app protections. Prefer official APIs and user-selected sharing intents. App availability and API permissions vary by region and app version.
+1. Add a Julia inference client with explicit local/remote status and authenticated transport.
+2. Add a task planner and structured tool-call preview.
+3. Add user-controlled persistent-memory screens.
+4. Add app-launch intents for explicitly selected packages.
+5. Add accessibility integration only as an optional user-enabled service with visible actions.
+6. Add official/authorized messaging APIs where available; keep user confirmation before sending.
+7. Test on physical Android versions and record exact compatibility.
 
-## Local/remote execution protocol
-
-The Android app sends only the minimum context required to the configured inference endpoint. It must display when remote processing is active. The endpoint must use authenticated transport, short-lived credentials, request size limits, and no raw-content logging by default. Local-only mode must remain available where a compatible model fits.
-
-## Build milestones
-
-1. Create Android Studio project and Kotlin UI.
-2. Add explicit permission and confirmation screens.
-3. Implement app-launch and Android share-intent adapters.
-4. Add accessibility adapter only for user-authorized, visible interactions.
-5. Add authenticated Julia inference client.
-6. Add persistent-memory controls and local encrypted storage if sensitive data is ever supported.
-7. Test on named Android versions/devices; do not claim support before tests pass.
-
-No Messenger/Discord private API reverse engineering, notification scraping, or unattended message sending is part of this design.
+The Android app owns permissions and confirmation. The language model must never directly receive Android privileges.
