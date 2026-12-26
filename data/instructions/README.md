@@ -1,10 +1,13 @@
 # Julia instruction datasets
 
-Place reviewed JSONL instruction records in this directory only after checking their source terms and removing secrets and unnecessary personal information.
+This directory contains small synthetic starter files:
 
-- Follow [the teaching curriculum](../../docs/TEACHING_CURRICULUM.md).
-- Follow [the record format](../../docs/TEACHING_DATA_FORMAT.md).
-- Validate records against [the JSON Schema](../../schemas/instruction-record.schema.json).
-- Keep train, validation, and test records separate.
-- Do not commit large corpora, private chat exports, credentials, or personal phone data.
-- The current model training entry point does not yet consume these records. A supervised instruction-tuning pipeline is a required future implementation.
+- train.jsonl — command comprehension, planning, draft-only communication, clarification, AI prompt preparation, read-only terminal concepts, and prompt-injection resistance.
+- validation.jsonl — held-out verification and memory-consent examples.
+
+These examples are smoke tests, not enough data to produce a capable assistant.
+
+Validate with:
+    julia --project=. scripts/validate_instructions.jl data/instructions/train.jsonl
+
+Follow the teaching curriculum and record schema. Keep train, validation, and test records separate. Do not commit large corpora, private chat exports, credentials, or personal phone data. The SFT pipeline trains only on assistant-content tokens; user/tool content is context, not a supervised target. The baseline whitespace tokenizer maps unseen words to the unknown token, so verify vocabulary coverage before training.
