@@ -5,7 +5,7 @@ on:
   pull_request:
 
 concurrency:
-  group: julia-${{ github.ref }}
+  group: julia-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +23,15 @@ jobs:
       - uses: julia-actions/setup-julia@v2
         with:
           version: "1.10"
-      - uses: julia-actions/cache@v2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.julia/artifacts
+            ~/.julia/packages
+            ~/.julia/compiled
+          key: ${{ runner.os }}-julia-1.10-${{ hashFiles('Project.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-julia-1.10-
       - name: Instantiate
         run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
       - name: Validate imported instruction splits
