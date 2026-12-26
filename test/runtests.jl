@@ -72,7 +72,9 @@ end
     end
 
     starter = normpath(joinpath(@__DIR__, "..", "data", "instructions", "train.jsonl"))
-    @test !isempty(load_instruction_records(starter; expected_split="train"))
+    validation = normpath(joinpath(@__DIR__, "..", "data", "instructions", "validation.jsonl"))
+    @test length(load_instruction_records(starter; expected_split="train")) >= 10
+    @test length(load_instruction_records(validation; expected_split="validation")) >= 3
 end
 
 @testset "Persistent memory, policy and runtime" begin
@@ -80,10 +82,12 @@ end
         path = joinpath(dir, "memory.toml")
         @test memory_add!(path, "preferred_language", "English"; source="user") == "preferred_language"
         @test memory_get(path, "preferred_language")["value"] == "English"
-        @test memory_delete!(path, "preferred_language")
-        @test isempty(memory_list(path))
-        @test_throws ErrorException memory_add!(path, "api_key", "do-not-store")
+        @test memory_add!(path, "tokenizer_preference", "whitespace baseline"; source="user") == "tokenizer_preference"
         @test_throws ErrorException memory_add!(path, "discord_token", "do-not-store")
+        @test_throws ErrorException memory_add!(path, "my_api_key", "do-not-store")
+        @test memory_delete!(path, "preferred_language")
+        @test memory_clear!(path)
+        @test isempty(memory_list(path))
     end
     read_tool = ToolSpec("android.open_app", :read_only, "Launch a user-selected app";
                          allowed_arguments=["app"], required_arguments=["app"])
