@@ -1,0 +1,15 @@
+#!/usr/bin/env julia
+using JuliaAI
+cfg = load_config(length(ARGS) == 1 ? ARGS[1] : "configs/phone-1m.toml")
+caps = detect_runtime()
+profile = select_runtime_profile(cfg.model, caps)
+println("OS: ", caps.os)
+println("Architecture: ", caps.architecture)
+println("Logical CPUs: ", caps.logical_cpus)
+println("Total RAM (GiB): ", round(caps.total_memory_bytes / 1024^3; digits=2))
+println("Free RAM (GiB): ", round(caps.free_memory_bytes / 1024^3; digits=2))
+println("Detected backend: ", caps.backend)
+println("Selected backend: ", profile.backend)
+println("Estimated model memory (GiB): ", round(profile.estimated_bytes / 1024^3; digits=3))
+println("Fits conservative memory budget: ", profile.fits)
+println("Reason: ", profile.reason)
