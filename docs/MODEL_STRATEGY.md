@@ -14,12 +14,12 @@ Proposed 600M configuration:
 - Hidden width: 1,280.
 - Transformer blocks: 28.
 - Attention heads: 20 (head width 64).
-- Standard GELU MLP width: 5,120 (4× hidden width).
+- Standard GELU MLP width: 5,248 (a hardware-friendly multiple of 128, slightly above 4× hidden width).
 - Tied token embedding and output projection.
 - Decoder-only causal self-attention.
 - Random initialization; next-token prediction objective.
 
-This estimates roughly 592M parameters before final implementation details. The model must report its actual parameter count; do not label it 600M until measured.
+With the current reference implementation's biases and tied embeddings, this shape computes to 600,964,864 parameters (about 0.16% above the 600M target). Recompute with `scripts/inspect_model_size.jl`; the exact count is implementation-dependent. The model must report its actual parameter count; do not label it 600M until measured.
 
 ## Growth stages
 
