@@ -83,6 +83,7 @@ end
         @test memory_delete!(path, "preferred_language")
         @test isempty(memory_list(path))
         @test_throws ErrorException memory_add!(path, "api_key", "do-not-store")
+        @test_throws ErrorException memory_add!(path, "discord_token", "do-not-store")
     end
     read_tool = ToolSpec("android.open_app", :read_only, "Open a user-selected app")
     @test !tool_decision(read_tool).allowed
