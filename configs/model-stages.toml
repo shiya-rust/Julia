@@ -8,7 +8,7 @@ vocab_size = 32000
 hidden_size = 1280
 num_layers = 28
 num_attention_heads = 20
-intermediate_size = 5120
+intermediate_size = 5248
 tie_embeddings = true
 status = "first_target"
 
