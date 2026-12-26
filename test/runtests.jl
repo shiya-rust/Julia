@@ -136,7 +136,7 @@ end
         num_attention_heads=2, intermediate_size=16, tie_embeddings=true)
     untied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
         num_attention_heads=2, intermediate_size=16, tie_embeddings=false)
-    @test estimate_model_parameters(untied) > estimate_model_parameters(tied)
+    @test JuliaAI.estimate_model_parameters(untied) > JuliaAI.estimate_model_parameters(tied)
     @test estimate_model_memory(untied) > estimate_model_memory(tied)
     mktempdir() do dir
         checkpoint_path = joinpath(dir, "base.jls")
