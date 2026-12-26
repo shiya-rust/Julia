@@ -8,7 +8,7 @@ A model may propose a tool call in this exact form:
 
     {"tool":"android.launch_app","arguments":{"app":"Calculator"}}
 
-The parser requires exactly two top-level fields: `tool` and `arguments`. The tool must exist in the host application's registry. Each registered `ToolSpec` defines allowed and required argument names. Unknown and missing arguments are rejected before authorization.
+The parser requires exactly two top-level fields: `tool` and `arguments`. The tool must exist in the host application's registry. Each registered `ToolSpec` defines allowed and required argument names. Unknown and missing arguments are rejected before authorization. The parser also caps payloads at 16 KiB, nesting at 8 levels, total JSON values at 256, collection sizes at 64, and individual strings at 4 KiB.
 
 Example:
 
@@ -18,7 +18,7 @@ Example:
         required_arguments=["app"]
     )
 
-The allowlist checks names only. The concrete adapter must still validate types, lengths, package identifiers, destinations, and all other domain-specific constraints.
+The allowlist checks argument names and bounds JSON structure, but it does not define per-argument schemas. The concrete adapter must still validate types, lengths, package identifiers, destinations, and all other domain-specific constraints.
 
 ## Trust boundary
 
@@ -33,7 +33,7 @@ The allowlist checks names only. The concrete adapter must still validate types,
 
 ## Current helper limitations
 
-The current Julia helpers parse JSON, reject unknown/missing argument names, and apply risk/permission decisions. They do not validate argument types, invoke Android APIs, run shell commands, or send messages. They are not a security sandbox. Never wire a generic shell executor directly to model output.
+The current Julia helpers parse JSON, reject unknown/missing argument names, and apply risk/permission decisions. They do not validate domain-specific argument types, invoke Android APIs, run shell commands, or send messages. They are not a security sandbox. Do not treat the parser's size/depth limits as a substitute for adapter-level schemas or OS isolation. Never wire a generic shell executor directly to model output.
 
 ## Example registered tools
 
