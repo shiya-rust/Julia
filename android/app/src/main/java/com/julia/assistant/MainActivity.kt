@@ -12,12 +12,18 @@ import android.widget.Toast
 
 /**
  * Minimal, permission-light Julia companion shell.
- * It previews text and invokes Android's user-mediated share chooser.
- * It does not read notifications, inspect private chats, or send messages silently.
+ * Text sharing uses Android's chooser; simple non-sensitive preferences use local app storage.
+ * No private-message scraping, notification access, or silent sending.
  */
 class MainActivity : Activity() {
     private lateinit var request: EditText
-    private lateinit var status: TextView
+    private lateinit var memoryKey: EditText
+    private lateinit var memoryValue: EditText
+    private lateinit var memoryList: TextView
+
+    private val preferences by lazy {
+        getSharedPreferences("julia_user_memory", MODE_PRIVATE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -31,7 +37,7 @@ class MainActivity : Activity() {
             textSize = 26f
         }
         val description = TextView(this).apply {
-            text = "Write a task, prepare a prompt, or share a message draft. You choose the destination app."
+            text = "Prepare prompts and message drafts, or save non-sensitive preferences locally."
             textSize = 15f
             setPadding(0, 12, 0, 20)
         }
@@ -40,16 +46,12 @@ class MainActivity : Activity() {
             minLines = 4
             gravity = Gravity.TOP
         }
-        status = TextView(this).apply {
-            text = "Local companion scaffold — model connection not configured."
-            setPadding(0, 16, 0, 16)
-        }
         val promptButton = Button(this).apply {
             text = "Prepare AI prompt"
             setOnClickListener {
                 val text = request.text.toString().trim()
                 if (text.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "Enter a task first.", Toast.LENGTH_SHORT).show()
+                    toast("Enter a task first.")
                 } else {
                     val prompt = "Help me complete this task. Ask if an essential detail is missing, explain your plan, and verify the result:\n\n$text"
                     shareText(prompt, "Choose an AI app")
@@ -60,20 +62,68 @@ class MainActivity : Activity() {
             text = "Share message draft"
             setOnClickListener {
                 val text = request.text.toString().trim()
-                if (text.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "Write a draft first.", Toast.LENGTH_SHORT).show()
+                if (text.isEmpty()) toast("Write a draft first.")
+                else shareText(text, "Choose a messaging app")
+            }
+        }
+
+        val memoryHeading = TextView(this).apply {
+            text = "Persistent preferences (stored on this phone)"
+            textSize = 18f
+            setPadding(0, 20, 0, 8)
+        }
+        memoryKey = EditText(this).apply { hint = "Preference name (e.g. reply_style)" }
+        memoryValue = EditText(this).apply { hint = "Non-sensitive preference" }
+        val saveMemory = Button(this).apply {
+            text = "Save preference"
+            setOnClickListener {
+                val key = memoryKey.text.toString().trim()
+                val value = memoryValue.text.toString().trim()
+                if (key.isEmpty() || value.isEmpty()) {
+                    toast("Enter both a name and a value.")
+                } else if (key.lowercase() in setOf("password", "token", "api_key", "secret", "recovery_code")) {
+                    toast("Do not save credentials or secrets.")
                 } else {
-                    shareText(text, "Choose a messaging app")
+                    preferences.edit().putString(key, value).apply()
+                    memoryValue.text.clear()
+                    refreshMemory()
+                    toast("Preference saved on this phone.")
                 }
             }
         }
+        memoryList = TextView(this).apply { textSize = 13f; setPadding(0, 8, 0, 12) }
+        val clearMemory = Button(this).apply {
+            text = "Delete all saved preferences"
+            setOnClickListener {
+                preferences.edit().clear().apply()
+                refreshMemory()
+                toast("Local preferences cleared.")
+            }
+        }
+
         root.addView(heading)
         root.addView(description)
         root.addView(request, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(promptButton)
         root.addView(draftButton)
-        root.addView(status)
+        root.addView(memoryHeading)
+        root.addView(memoryKey)
+        root.addView(memoryValue)
+        root.addView(saveMemory)
+        root.addView(memoryList)
+        root.addView(clearMemory)
         setContentView(root)
+        refreshMemory()
+    }
+
+    private fun refreshMemory() {
+        val entries = preferences.all.toSortedMap()
+        memoryList.text = if (entries.isEmpty()) "No saved preferences." else
+            entries.entries.joinToString("\n") { "${it.key}: ${it.value}" }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun shareText(text: String, chooserTitle: String) {
