@@ -24,6 +24,7 @@ end
 
 function train!(model, ids, cfg::TrainingConfig;
                 tokenizer=nothing, resume=nothing, validation_ids=nothing)
+    validate_training_config(cfg)
     rng = MersenneTwister(cfg.seed)
     opt = Optimisers.OptimiserChain(Optimisers.ClipGrad(cfg.gradient_clip),
         Optimisers.AdamW(cfg.learning_rate, (0.9, 0.999), cfg.weight_decay))
@@ -93,6 +94,7 @@ end
 
 function train_instructions!(model, tokenizer::Tokenizer, records, cfg::TrainingConfig;
                              validation_records=nothing, resume=nothing)
+    validate_training_config(cfg)
     windows = make_instruction_windows(records, tokenizer, cfg.sequence_length)
     validation_windows = validation_records === nothing ? nothing :
         make_instruction_windows(validation_records, tokenizer, cfg.sequence_length)
