@@ -1,4 +1,4 @@
-using Test, JuliaAI
+using Test, JuliaAI, Flux
 
 @testset "JuliaAI foundations" begin
     # RoPE must rotate adjacent even/odd coordinates without reordering them.
@@ -30,6 +30,11 @@ using Test, JuliaAI
     @test model.blocks[1].q.weight == same_seed_model.blocks[1].q.weight
     @test size(model([1,2,3])) == (16,3)
     @test parameter_count(model) > 0
+    gradients = Flux.gradient(model) do current
+        JuliaAI.batch_loss(current, [1,2,3], [2,3,4])
+    end
+    @test gradients[1] !== nothing
+    @test all(isfinite, gradients[1].embedding)
     untied = Transformer(ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
         num_attention_heads=2, intermediate_size=16, tie_embeddings=false))
     @test untied.output_projection !== nothing
@@ -44,13 +49,21 @@ using Test, JuliaAI
                                    checkpoint_every_steps=1, validation_every_steps=1,
                                    validation_batches=1, learning_rate=1e-3)
         ids = repeat([tok.vocab["alpha"], tok.vocab["beta"], tok.vocab["gamma"]], 5)
+        original_embedding = copy(model.embedding)
         trained = train!(model, ids, train_cfg; tokenizer=tok, validation_ids=ids)
+        @test trained.embedding != original_embedding
         saved = load_checkpoint(joinpath(dir, "latest.jls"))
         @test saved.step == 1
         @test saved.tokenizer.vocab == tok.vocab
         @test isfile(joinpath(dir, "best.jls"))
         @test isfinite(saved.metadata["best_validation_loss"])
         @test size(trained([1,2])) == (16,2)
+        resumed_cfg = TrainingConfig(checkpoint_dir=dir, steps=2, sequence_length=2,
+            checkpoint_every_steps=1, validation_every_steps=1,
+            validation_batches=1, learning_rate=1e-3)
+        train!(trained, ids, resumed_cfg; tokenizer=tok,
+               resume=joinpath(dir, "latest.jls"), validation_ids=ids)
+        @test load_checkpoint(joinpath(dir, "latest.jls")).step == 2
     end
 end
 
