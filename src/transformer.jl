@@ -4,8 +4,8 @@ struct Linear
     bias::Vector{Float32}
 end
 Flux.@layer Linear
-Linear(input::Int, output::Int) =
-    Linear(randn(Float32, output, input) .* sqrt(2f0/input), zeros(Float32, output))
+Linear(rng::AbstractRNG, input::Int, output::Int) =
+    Linear(randn(rng, Float32, output, input) .* sqrt(2f0/input), zeros(Float32, output))
 (l::Linear)(x) = l.weight * x .+ reshape(l.bias, :, 1)
 
 struct Block
@@ -43,8 +43,8 @@ function Transformer(c::ModelConfig; seed::Int=1337)
     validate_model_config(c)
     rng = MersenneTwister(seed)
     h, v = c.hidden_size, c.vocab_size
-    blocks = [Block(Linear(h,h), Linear(h,h), Linear(h,h), Linear(h,h),
-                    Linear(h,c.intermediate_size), Linear(c.intermediate_size,h),
+    blocks = [Block(Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h),
+                    Linear(rng,h,c.intermediate_size), Linear(rng,c.intermediate_size,h),
                     c.num_attention_heads) for _ in 1:c.num_layers]
     embedding = randn(rng, Float32, h, v) .* sqrt(1f0/h)
     output_projection = c.tie_embeddings ? nothing :
