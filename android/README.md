@@ -1,6 +1,6 @@
 # Julia Android companion
 
-Status: a minimal Android Studio project scaffold is committed. It provides a local text-entry screen and Android's user-mediated share chooser for AI prompts or message drafts. It is not yet connected to Julia inference, a terminal, accessibility services, Messenger, or Discord APIs. It has not been built or tested on a physical device.
+Status: a minimal Android Studio project scaffold is committed. It provides a local text-entry screen and Android's user-mediated share chooser for AI prompts or message drafts. It stores simple non-sensitive preferences in local Android SharedPreferences and supports deleting all saved preferences. It is not yet connected to Julia inference, a terminal, accessibility services, Messenger, or Discord APIs. Local preferences are not encrypted; do not store sensitive information. It has not been built or tested on a physical device.
 
 ## Build
 
