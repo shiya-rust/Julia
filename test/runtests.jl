@@ -122,6 +122,8 @@ end
         @test memory_add!(path, "tokenizer_preference", "whitespace baseline"; source="user") == "tokenizer_preference"
         @test_throws ErrorException memory_add!(path, "discord_token", "do-not-store")
         @test_throws ErrorException memory_add!(path, "my_api_key", "do-not-store")
+        @test_throws ErrorException memory_add!(path, "session_id", "do-not-store")
+        @test_throws ErrorException memory_add!(path, "bad key!", "value")
         @test memory_delete!(path, "preferred_language")
         @test memory_clear!(path)
         @test isempty(memory_list(path))
