@@ -8,11 +8,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install instruction-data importer
+        run: python -m pip install "datasets>=3,<5"
+      - name: Import and quality-filter licensed Filipino seed
+        run: python scripts/import_instruction_corpus.py --revision main
       - uses: julia-actions/setup-julia@v2
         with:
           version: "1.10"
       - uses: julia-actions/cache@v2
       - name: Instantiate
         run: julia --project=. -e 'using Pkg; Pkg.instantiate()'
+      - name: Validate imported instruction splits
+        run: |
+          julia --project=. -e 'using JuliaAI; for split in ("train", "validation", "test"); path = "data/instructions/imported/$(split).jsonl"; records = load_instruction_records(path; expected_split=split); println("$(split): $(length(records)) records"); end'
+      - name: Validate Julia-authored safety examples
+        run: |
+          julia --project=. -e 'using JuliaAI; load_instruction_records("data/instructions/train.jsonl"; expected_split="train"); load_instruction_records("data/instructions/validation.jsonl"; expected_split="validation")'
       - name: Test
         run: julia --project=. -e 'using Pkg; Pkg.test()'
