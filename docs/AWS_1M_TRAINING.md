@@ -104,6 +104,27 @@ julia --project=. scripts/train_instructions.jl \
   data/instructions/validation.jsonl
 ```
 
+The CLI can resume the SFT optimizer state without modifying the base checkpoint:
+
+```bash
+julia --project=. scripts/train_instructions.jl \
+  configs/phone-1m.toml \
+  checkpoints/phone-1m/latest.jls \
+  data/instructions/train.jsonl \
+  data/instructions/validation.jsonl \
+  --resume checkpoints/phone-1m/latest-instructions.jls
+```
+
+To save a qualitative review report with generated answers:
+
+```bash
+julia --project=. scripts/evaluate_instructions.jl \
+  checkpoints/phone-1m/latest-instructions.jls \
+  data/instructions/validation.jsonl \
+  checkpoints/phone-1m/instruction-review.json
+```
+
+
 The SFT script writes instruction-stage checkpoints under the configured checkpoint directory. It starts a new optimizer stage. Keep the base checkpoint unchanged.
 
 Evaluate the instruction validation loss:
