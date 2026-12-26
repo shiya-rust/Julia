@@ -33,7 +33,7 @@ This checklist separates model training, portable inference, and assistant appli
 - [ ] Evaluate intent, constraints, tool choice, confirmation, and verification.
 
 ## 4. Portable inference and hardware
-- [x] Add initial CPU capability probe and conservative memory estimate.
+- [x] Add initial CPU capability probe and conservative model-memory estimate.
 - [ ] Detect accelerator, VRAM/unified memory, drivers, and runtime versions.
 - [ ] Implement versioned model artifact manifests.
 - [ ] Implement backend selection with verified CPU fallback.
@@ -44,13 +44,13 @@ This checklist separates model training, portable inference, and assistant appli
 ## 5. Assistant tools and memory
 - [x] Add initial tool risk classification and permission/confirmation functions.
 - [x] Add basic persistent TOML memory CRUD.
-- [x] Add Android prompt/draft share-chooser scaffold.
+- [x] Add Android prompt/draft share-chooser scaffold and Gradle project configuration.
 - [ ] Implement strict tool execution isolation and per-adapter argument schemas.
 - [ ] Implement trusted confirmation UI and action audit.
-- [ ] Add allowlisted terminal commands and isolated working directories.
+- [ ] Add narrowly allowlisted terminal commands and isolated working directories.
 - [ ] Add cancellation, timeout, bounded retry, and idempotency.
 - [ ] Verify real tool results before reporting completion.
-- [ ] Add memory view/edit/export/delete controls to Android.
+- [ ] Add protected memory storage and view/edit/export/delete controls to Android.
 - [ ] Add authenticated inference client and explicit local/remote status.
 - [ ] Add authorized messaging integrations with confirmation before sending.
 - [ ] Build and test Android app on physical devices.
