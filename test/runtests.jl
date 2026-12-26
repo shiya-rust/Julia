@@ -33,6 +33,7 @@ using Test, JuliaAI
     @test untied.output_projection !== nothing
     @test size(untied([1,2])) == (16,2)
     @test parameter_count(untied) > parameter_count(model)
+    @test_throws ErrorException JuliaAI.validate_training_config(TrainingConfig(learning_rate=0))
     @test_throws ErrorException Transformer(ModelConfig(vocab_size=16, hidden_size=6,
         num_layers=1, num_attention_heads=2, intermediate_size=12))
 
@@ -131,6 +132,12 @@ end
         num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=0)
     @test profile.backend == :cpu
     @test profile.estimated_bytes > 0
+    tied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+        num_attention_heads=2, intermediate_size=16, tie_embeddings=true)
+    untied = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+        num_attention_heads=2, intermediate_size=16, tie_embeddings=false)
+    @test estimate_model_parameters(untied) > estimate_model_parameters(tied)
+    @test estimate_model_memory(untied) > estimate_model_memory(tied)
     mktempdir() do dir
         checkpoint_path = joinpath(dir, "base.jls")
         cfg = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
