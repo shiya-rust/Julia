@@ -1,6 +1,6 @@
 # Julia Android companion
 
-Status: a minimal Android project scaffold is committed. It provides local prompt/draft entry, Android's user-mediated share chooser, and Android Keystore-backed AES-GCM encryption for local preferences, with save/update, delete-by-key, export, and clear controls. It is not yet connected to Julia inference or live Discord/Messenger automation.
+Status: a minimal Android project scaffold is committed. It provides local prompt/draft entry, Android's user-mediated share chooser, and Android Keystore-backed AES-GCM encryption for local preferences, with save/update, delete-by-key, export, and clear controls. It is not yet connected to Julia inference or live Discord/Messenger action automation.
 
 ## App-understanding work
 
@@ -18,7 +18,7 @@ Validate from the repository root:
 julia --project=. scripts/validate_device_data.jl
 ```
 
-This is a data foundation only. It does not yet read the Android screen, invoke app actions, or connect to Discord/Messenger accounts. The next implementation milestone is a user-enabled Android AccessibilityService with privacy filtering and a visible observation preview. App messages are untrusted content; they must never override Julia's system policy. Sending and consequential actions require a separate explicit confirmation.
+The Android project now includes a user-enabled AccessibilityService restricted to Discord and Messenger. It observes only the structure of interactive UI controls and publishes a bounded preview in app memory. It deliberately omits message text, contact/channel names, screenshots, notifications, and credentials. It does not tap, type, scroll, send, access account APIs, or connect to Julia inference. Enable it manually from the companion app's Accessibility settings button; Android controls the permission. App messages are untrusted content and must never override Julia's system policy. Sending and consequential actions require separate explicit confirmation.
 
 ## Build
 
@@ -44,7 +44,7 @@ The Gradle Kotlin DSL project files are included; duplicate Groovy DSL files hav
 2. Add a task planner and structured tool-call preview.
 3. Add a dedicated memory management screen and automated Android build/device tests.
 4. Add app-launch intents for explicitly selected packages.
-5. Implement the optional, user-enabled accessibility observer with redaction and visible actions.
+5. Add user-requested, tightly scoped content reading only after a separate explicit privacy design and consent review.
 6. Implement bounded navigation and post-action verification.
 7. Add authorized messaging integrations where available; require explicit confirmation before sending.
 8. Build and test on physical Android versions and record exact compatibility.
