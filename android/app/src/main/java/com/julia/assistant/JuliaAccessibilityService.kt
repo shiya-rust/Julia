@@ -56,9 +56,9 @@ class JuliaAccessibilityService : AccessibilityService() {
                     .put("app_id", packageId)
                     .put("app_label", appLabel))
                 .put("screen", JSONObject()
-                    .put("screen_type", "unknown")
+                    .put("screen_type", classifyScreen(root, elements))
                     .put("summary", "Window " + (root.className ?: "unknown") +
-                        "; " + elements.length() + " interactive controls. Text content is intentionally hidden."))
+                        "; " + elements.length() + " interactive controls. Screen type is a structural guess; text content is intentionally hidden."))
                 .put("elements", elements)
                 .put("redactions_applied", JSONArray()
                     .put("all_visible_message_text")
@@ -69,6 +69,39 @@ class JuliaAccessibilityService : AccessibilityService() {
             DeviceObservationStore.publish(snapshot.toString(2), System.currentTimeMillis())
         } catch (_: Exception) {
             // A transient accessibility-tree failure must not crash the service.
+        }
+    }
+
+    /**
+     * Classifies only from static resource-ID names and coarse widget roles.
+     * It never reads visible labels or message content. Unknown is preferred
+     * over guessing when the available structure is inconclusive.
+     */
+    private fun classifyScreen(root: AccessibilityNodeInfo, elements: JSONArray): String {
+        val labels = (0 until elements.length()).mapNotNull { index ->
+            elements.optJSONObject(index)?.optString("label")?.lowercase()
+        }
+        val joined = labels.joinToString(" ")
+        val rootName = root.className?.toString().orEmpty()
+
+        fun has(vararg terms: String) = terms.any { term ->
+            Regex("(^|[^a-z0-9])" + Regex.escape(term) + "([^a-z0-9]|$)")
+                .containsMatchIn(joined)
+        }
+
+        return when {
+            rootName.contains("Dialog", ignoreCase = true) -> "dialog"
+            has("settings", "preferences", "setting") -> "settings"
+            has("search", "search_bar", "search_field", "search_input") -> "search"
+            has("thread", "thread_header", "replies") -> "thread"
+            has("channel", "channel_list", "guild", "server_list") -> "channel"
+            has("conversation", "chat", "message_list", "inbox_thread") -> "conversation"
+            has("home", "inbox", "navigation") -> "home"
+            has("form", "input_field", "text_input") -> "form"
+            (0 until elements.length()).any {
+                elements.optJSONObject(it)?.optBoolean("scrollable", false) == true
+            } -> "list"
+            else -> "unknown"
         }
     }
 
