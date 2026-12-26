@@ -85,10 +85,15 @@ end
         @test_throws ErrorException memory_add!(path, "api_key", "do-not-store")
         @test_throws ErrorException memory_add!(path, "discord_token", "do-not-store")
     end
-    read_tool = ToolSpec("android.open_app", :read_only, "Open a user-selected app")
+    read_tool = ToolSpec("android.open_app", :read_only, "Launch a user-selected app";
+                         allowed_arguments=["app"], required_arguments=["app"])
     @test !tool_decision(read_tool).allowed
     @test tool_decision(read_tool; permission_granted=true).allowed
-    send_tool = ToolSpec("messaging.send", :external_communication, "Send a message")
+    @test_throws ErrorException ToolSpec("bad", :read_only, "bad";
+                                         allowed_arguments=["a"], required_arguments=["b"])
+    send_tool = ToolSpec("messaging.send", :external_communication, "Send a reviewed message";
+                         allowed_arguments=["recipient", "body"],
+                         required_arguments=["recipient", "body"])
     @test tool_decision(send_tool; permission_granted=true).requires_confirmation
     @test !tool_decision(send_tool; permission_granted=true).allowed
     @test tool_decision(send_tool; permission_granted=true, user_confirmed=true).allowed
@@ -98,6 +103,8 @@ end
     @test proposed.spec.name == "android.open_app"
     @test proposed.arguments["app"] == "Calculator"
     @test !authorize_tool_call(proposed; permission_granted=true).allowed
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator","shell":"rm -rf /"}}""", registry)
+    @test_throws ErrorException parse_tool_call(raw"""{"tool":"android.open_app","arguments":{}}""", registry)
     @test_throws ErrorException parse_tool_call(raw"""{"tool":"unknown","arguments":{}}""", registry)
     caps = detect_runtime()
     @test caps.logical_cpus > 0
