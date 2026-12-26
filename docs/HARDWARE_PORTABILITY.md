@@ -1,6 +1,6 @@
 # Julia Hardware Portability Specification
 
-Status: design specification; automatic backend selection is not yet implemented.
+Status: CPU reference path and hashed checkpoint-manifest validation are implemented. Accelerator discovery/selection and non-CPU backends are not implemented.
 
 ## Goal
 
@@ -47,7 +47,7 @@ Backend availability depends on operating system, device, driver, package, and m
 
 ## Model artifact manifest
 
-Each released model should include a machine-readable manifest with:
+The current `write_model_manifest` helper writes a TOML manifest containing the model family, serialized checkpoint filename, SHA-256, byte size, parameter count, tokenizer vocabulary size, core architecture fields, and the CPU-reference/FP32 designation. `validate_model_manifest` verifies the hash, size, parameter count, and architecture fields before deployment. This is an initial integrity/compatibility manifest, not yet a full release manifest. A production manifest should additionally include:
 
 - Model family and exact architecture revision.
 - Parameter count and tokenizer revision.
@@ -71,7 +71,7 @@ Inference loads existing weights and generates output. Training additionally req
 - [ ] CPU reference forward pass and output parity test.
 - [ ] Backend self-test and graceful fallback.
 - [ ] Peak memory probe including context cache.
-- [ ] Model/tokenizer/version mismatch rejection.
+- [x] Checkpoint hash, parameter-count, and architecture mismatch rejection via the initial TOML manifest.\n- [ ] Tokenizer revision and runtime-version mismatch rejection.
 - [ ] Quantized output quality regression evaluation.
 - [ ] Checkpoint portability test between CPU and supported accelerator.
 - [ ] Android load/inference test on named physical devices.
