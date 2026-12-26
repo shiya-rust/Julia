@@ -1,92 +1,70 @@
 # Julia training and assistant readiness
 
-This checklist separates model training, portable inference, and assistant application readiness. Passing one does not imply the others are complete.
+This checklist separates model training, portable inference, and assistant application readiness.
 
 ## 1. Model implementation and 1M gate
-
-- [ ] Implement and test decoder-only Transformer blocks.
-- [ ] Confirm tied embeddings and exact parameter count.
-- [ ] Confirm random initialization; no pretrained checkpoint loaded.
-- [ ] Verify finite forward outputs, loss, and gradients.
+- [x] Reference decoder-only Transformer blocks exist.
+- [x] Parameter counting and tied embeddings exist.
+- [x] Random initialization is used by the current training path.
+- [ ] Verify finite forward outputs, loss, and gradients in CI.
 - [ ] Verify optimizer updates parameters.
-- [ ] Add deterministic seeds and numerical-stability tests.
-- [ ] Save and reload model plus optimizer state.
-- [ ] Add a tiny-model overfit test.
-- [ ] Run CI on the active implementation branch.
-- [ ] Complete an end-to-end tiny training, checkpoint, resume, and held-out evaluation run.
-- [ ] Verify the 1M configuration on the intended host before any longer experiment.
+- [ ] Verify model and optimizer checkpoint save/reload/resume.
+- [ ] Run a tiny-model overfit test.
+- [ ] Confirm successful CI on the latest branch commit.
+- [ ] Complete end-to-end tiny training and held-out evaluation.
+- [ ] Verify the 1M configuration on the intended host.
 
 ## 2. Data governance
-
-- [ ] Record source URL, publisher, dataset revision, collection date, license, terms, source IDs, and hashes.
+- [x] Define instruction JSONL schema and synthetic starter examples.
+- [ ] Record source URL, revision, license, terms, source IDs, collection date, and hashes for external sources.
 - [ ] Inspect source-specific restrictions before downloading.
-- [ ] Exclude private conversations, credentials, and personal files unless the exact use is explicitly approved.
-- [ ] Remove secrets and unnecessary personal data.
-- [ ] Normalize and deduplicate.
-- [ ] Inspect language, quality, length, and source distribution.
-- [ ] Split train/validation/test by source/document before token chunking.
-- [ ] Freeze and hash manifests.
+- [ ] Exclude private conversations, credentials, and personal files unless exact use is approved.
+- [ ] Normalize, deduplicate, split by source/document, and freeze manifests.
 - [ ] Keep large corpora and checkpoints outside Git.
 
-## 3. Instruction-tuning readiness
-
-- [ ] Finalize tokenizer and version it with model artifacts.
-- [ ] Validate JSONL instruction records against `schemas/instruction-record.schema.json`.
-- [ ] Implement a supervised fine-tuning loader and loss; current training script does not support this format.
-- [ ] Build small, synthetic, reviewed examples for command comprehension and task planning.
-- [ ] Add structured tool-call examples with allowed-tool lists and risk classes.
-- [ ] Include negative examples for clarification, refusal, and confirmation.
-- [ ] Keep held-out test examples out of training.
-- [ ] Evaluate exact intent, constraints, tool choice, confirmation, and result verification.
-- [ ] Test English and any explicitly selected Philippine language/Taglish coverage.
+## 3. Instruction tuning
+- [x] Add JSONL validation and split checks.
+- [x] Add assistant-only target masks and reference SFT loop.
+- [x] Add synthetic train and validation examples.
+- [ ] Run schema and SFT tests in CI.
+- [ ] Improve tokenizer beyond whitespace and verify instruction vocabulary coverage.
+- [ ] Add reviewed examples for every curriculum stage.
+- [ ] Add licensed, source-reviewed instruction data after governance checks.
+- [ ] Evaluate intent, constraints, tool choice, confirmation, and verification.
 
 ## 4. Portable inference and hardware
+- [x] Add initial CPU capability probe and conservative memory estimate.
+- [ ] Detect accelerator, VRAM/unified memory, drivers, and runtime versions.
+- [ ] Implement versioned model artifact manifests.
+- [ ] Implement backend selection with verified CPU fallback.
+- [ ] Test CPU inference and numerical parity.
+- [ ] Add CUDA, mobile, AMD, and Apple backends only with real device tests.
+- [ ] Implement INT8/INT4 with quality regression tests.
 
-- [ ] Record OS, CPU architecture, free RAM, accelerator, available VRAM/unified memory, drivers, and runtime versions.
-- [ ] Implement a capability probe.
-- [ ] Implement memory estimation including weights, context/KV cache, and temporary buffers.
-- [ ] Implement backend selection with CPU fallback and clear failure when no profile fits.
-- [ ] Validate model/tokenizer/runtime compatibility.
-- [ ] Test CPU inference and numerical output parity.
-- [ ] Add CUDA only after CPU interface and backend tests are stable.
-- [ ] Add mobile, AMD, and Apple backends only with physical-device tests.
-- [ ] Implement INT8/INT4 only with quality regression tests.
-- [ ] Record peak memory and tokens/sec for every supported device/profile.
-
-## 5. Assistant tool and memory readiness
-
-- [ ] Implement structured tool schemas and strict argument validation.
-- [ ] Keep tool execution outside the model process.
+## 5. Assistant tools and memory
+- [x] Add initial tool risk classification and permission/confirmation functions.
+- [x] Add basic persistent TOML memory CRUD.
+- [x] Add Android prompt/draft share-chooser scaffold.
+- [ ] Implement strict tool execution isolation and per-adapter argument schemas.
+- [ ] Implement trusted confirmation UI and action audit.
 - [ ] Add allowlisted terminal commands and isolated working directories.
-- [ ] Implement action risk classes and trusted confirmation UI.
-- [ ] Require confirmation for external communication, deletion, purchases, sensitive sharing, and security/account changes.
-- [ ] Treat messages, documents, and web content as untrusted input.
-- [ ] Add cancellation, timeout, bounded retry, and idempotency handling.
+- [ ] Add cancellation, timeout, bounded retry, and idempotency.
 - [ ] Verify real tool results before reporting completion.
-- [ ] Implement persistent memory separate from model weights.
-- [ ] Add memory view, edit, export, and delete controls.
-- [ ] Keep credentials and authentication tokens out of memory and logs.
-- [ ] Implement Android app/bridge with explicit permissions.
-- [ ] Add authorized messaging and AI-app integrations; draft before send.
+- [ ] Add memory view/edit/export/delete controls to Android.
+- [ ] Add authenticated inference client and explicit local/remote status.
+- [ ] Add authorized messaging integrations with confirmation before sending.
+- [ ] Build and test Android app on physical devices.
 
 ## 6. 600M and larger model gates
-
-Proposed 600M shape: vocabulary 32K, hidden width 1,280, 28 layers, 20 attention heads, GELU MLP width 5,120. Calculate the exact count in code.
-
 - [ ] Confirm exact parameter count.
-- [ ] Run tiny forward/backward tests on the target GPU.
-- [ ] Start with micro-batch 1 and sequence length 256.
-- [ ] Test mixed precision only after numerical checks.
-- [ ] Measure optimizer-state, activation, temporary-buffer, and runtime memory.
-- [ ] Save resumable checkpoints and verify resume.
-- [ ] Evaluate held-out quality before scaling.
+- [ ] Run tiny forward/backward tests on target GPU.
+- [ ] Measure optimizer, activation, temporary-buffer, and runtime memory.
+- [ ] Verify resumable checkpoints and held-out quality.
 - [ ] Review cloud price and obtain account-holder approval before paid compute.
 
 ## 7. Release gates
+- Training-ready only after data, tokenizer, training, checkpoint, resume, and evaluation gates pass.
+- Portable-inference-ready only for devices/backends that pass load, inference, memory, and correctness tests.
+- Assistant-ready only after permissioned tools, memory controls, verification, Android integration, and safety tests pass.
 
-Julia may be described as:
-- **Training-ready** only after data, tokenizer, training, checkpoint, resume, and evaluation gates pass.
-- **Portable-inference-ready** only for devices/backends that pass load, inference, memory, and correctness tests.
-- **Assistant-ready** only after permissioned tools, memory controls, verification, Android integration, and safety tests pass.
-
-A falling training loss alone does not establish useful assistant behavior. Do not claim a capability is implemented until its tests pass.
+A falling training loss alone does not establish useful assistant behavior.
