@@ -227,4 +227,22 @@ end
         end
         @test_throws ErrorException validate_model_manifest(manifest_path, tampered_path)
     end
+end\n
+@testset "Julia-1M target configuration" begin
+    config_path = normpath(joinpath(@__DIR__, "..", "configs", "phone-1m.toml"))
+    run = load_config(config_path)
+    @test run.model.name == "Julia-1M"
+    @test JuliaAI.estimate_model_parameters(run.model) == 1_003_648
+    @test abs(JuliaAI.estimate_model_parameters(run.model) -
+              run.model.target_parameters) / run.model.target_parameters < 0.01
+    model = Transformer(run.model; seed=7)
+    @test parameter_count(model) == 1_003_648
+    logits = model([1, 2])
+    @test size(logits) == (run.model.vocab_size, 2)
+    @test all(isfinite, logits)
+    gradients = Flux.gradient(model) do current
+        JuliaAI.batch_loss(current, [1, 2], [2, 3])
+    end
+    @test gradients[1] !== nothing
+    @test all(isfinite, gradients[1].embedding)
 end
