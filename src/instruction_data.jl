@@ -65,7 +65,10 @@ function instruction_tokens(record, tokenizer::Tokenizer)
         append!(assistant_target, fill(role == "assistant", length(words)))
     end
     push!(ids, get(tokenizer.vocab, "<|eos|>", 4))
-    push!(assistant_target, false)
+    # Supervise EOS only when the final message is an assistant response.
+    final_message_is_assistant = !isempty(record["messages"]) &&
+        String(last(record["messages"])["role"]) == "assistant"
+    push!(assistant_target, final_message_is_assistant)
     ids, assistant_target
 end
 
