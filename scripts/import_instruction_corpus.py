@@ -98,7 +98,7 @@ def main() -> int:
     # Resolve mutable names (for example, main) once, then load by immutable
     # commit SHA so the dataset cannot change halfway through this import.
     resolved_revision = HfApi().dataset_info(
-        repo_id=DATASET_ID, repo_type="dataset", revision=args.revision
+        repo_id=DATASET_ID, revision=args.revision
     ).sha
     if not resolved_revision:
         raise RuntimeError(f"Could not resolve dataset revision: {args.revision}")
