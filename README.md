@@ -17,11 +17,11 @@ The agreed growth path is 1M → 600M → 1B → 1.5B → 2B parameters. The cur
 - Reference CPU Transformer, tokenizer, next-token training, checkpointing, and evaluation.
 - JSONL instruction-record validation and assistant-only masked target-window generation.
 - Supervised instruction fine-tuning loop with a separate optimizer stage and checkpoints.
-- Persistent TOML memory CRUD with basic secret-key rejection.
-- Tool risk classification and permission/confirmation decision gate.
+- Persistent TOML memory CRUD, individual/all-item deletion, and credential-like key rejection.
+- Tool risk classification, permission/confirmation decision gate, and per-tool allowed/required argument-name validation.
 - Conservative CPU capability probe and model-memory estimate.
 - Minimal Android Studio project shell that prepares prompts and shares drafts through Android's chooser.
-- Synthetic starter train and validation instruction examples.
+- Synthetic starter train and validation instruction examples, including Taglish and Filipino command/clarification cases.
 
 These foundations have not yet been verified by a successful CI run or physical-device test. The Android app does not connect to Julia inference or operate Messenger/Discord directly. GPU/mobile backends, quantization, and automatic accelerator selection remain unimplemented.
 
