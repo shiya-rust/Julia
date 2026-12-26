@@ -26,7 +26,7 @@ The agreed growth path is 1M → 600M → 1B → 1.5B → 2B parameters. The cur
 These foundations have not yet been verified by a successful CI run or physical-device test. The Android app does not connect to Julia inference or operate Messenger/Discord directly. GPU/mobile backends, quantization, and automatic accelerator selection remain unimplemented.
 
 ## Teaching data
-See docs/TEACHING_CURRICULUM.md, docs/TEACHING_DATA_FORMAT.md, schemas/instruction-record.schema.json, docs/TRAINING_READINESS.md, and docs/DATA_SOURCES.md.
+See docs/TEACHING_CURRICULUM.md, docs/TEACHING_DATA_FORMAT.md, docs/INSTRUCTION_EVALUATION.md, docs/TOOL_PROTOCOL.md, schemas/instruction-record.schema.json, docs/TRAINING_READINESS.md, and docs/DATA_SOURCES.md.
 
 Starter examples:
 - data/instructions/train.jsonl
