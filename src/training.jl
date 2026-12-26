@@ -1,12 +1,16 @@
 function batch_loss(model, x, y)
     logits = model(x)
     total = zero(Float32)
+    active = 0
     for i in eachindex(y)
+        y[i] == 0 && continue
         column = logits[:,i]
         maximum_logit = maximum(column)
         total += log(sum(exp.(column .- maximum_logit))) + maximum_logit - column[y[i]]
+        active += 1
     end
-    total / length(y)
+    active > 0 || error("Batch contains no supervised target tokens")
+    total / active
 end
 
 function evaluate_loss(model, ids, sequence_length::Int; batches::Int=8)
@@ -78,5 +82,58 @@ function train!(model, ids, cfg::TrainingConfig;
     metadata = Dict{String,Any}("best_validation_loss"=>best_validation_loss)
     save_checkpoint(joinpath(cfg.checkpoint_dir, "latest.jls"),
                     model, state, step, tokenizer; metadata=metadata)
+    model
+end
+
+function evaluate_instruction_loss(model, windows)
+    losses = [batch_loss(model, x, y) for (x,y) in windows]
+    sum(losses) / length(losses)
+end
+
+function train_instructions!(model, tokenizer::Tokenizer, records, cfg::TrainingConfig;
+                             validation_records=nothing, resume=nothing)
+    windows = make_instruction_windows(records, tokenizer, cfg.sequence_length)
+    validation_windows = validation_records === nothing ? nothing :
+        make_instruction_windows(validation_records, tokenizer, cfg.sequence_length)
+    rng = MersenneTwister(cfg.seed)
+    opt = Optimisers.OptimiserChain(Optimisers.ClipGrad(cfg.gradient_clip),
+        Optimisers.AdamW(cfg.learning_rate, (0.9, 0.999), cfg.weight_decay))
+    step, best_loss = 0, Inf
+    if resume === nothing
+        state = Optimisers.setup(opt, model)
+    else
+        saved = resume isa AbstractString ? load_checkpoint(resume) : resume
+        model, state, step = saved.model, saved.optimizer, saved.step
+        best_loss = get(saved.metadata, "best_validation_loss", Inf)
+    end
+    while step < cfg.steps
+        x, y = rand(rng, windows)
+        grads = Flux.gradient(model) do current
+            batch_loss(current, x, y)
+        end
+        state, model = Optimisers.update(state, model, grads[1])
+        step += 1
+        if step % 10 == 0
+            println("instruction_step=$step loss=$(batch_loss(model,x,y))")
+        end
+        if validation_windows !== nothing && step % cfg.validation_every_steps == 0
+            val_loss = evaluate_instruction_loss(model, validation_windows)
+            println("instruction_step=$step validation_loss=$val_loss")
+            if val_loss < best_loss
+                best_loss = val_loss
+                save_checkpoint(joinpath(cfg.checkpoint_dir, "best-instructions.jls"),
+                    model, state, step, tokenizer;
+                    metadata=Dict{String,Any}("best_validation_loss"=>best_loss, "stage"=>"instruction"))
+            end
+        end
+        if step % cfg.checkpoint_every_steps == 0
+            save_checkpoint(joinpath(cfg.checkpoint_dir, "latest-instructions.jls"),
+                model, state, step, tokenizer;
+                metadata=Dict{String,Any}("best_validation_loss"=>best_loss, "stage"=>"instruction"))
+        end
+    end
+    save_checkpoint(joinpath(cfg.checkpoint_dir, "latest-instructions.jls"),
+        model, state, step, tokenizer;
+        metadata=Dict{String,Any}("best_validation_loss"=>best_loss, "stage"=>"instruction"))
     model
 end
