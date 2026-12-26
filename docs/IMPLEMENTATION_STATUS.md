@@ -9,9 +9,9 @@ This document describes code on the implementation/600m-core branch. Implementat
 - Text corpus loading and next-token window helper.
 - Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
-- Synthetic starter train and validation instruction JSONL files, including Taglish and Filipino examples.
-- Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, and credential-like key rejection.
-- Tool risk classes, permission gate, structured JSON proposal parser, allowed/required argument-name checks, and explicit confirmation decision for consequential actions.
+- 25 synthetic training and 11 held-out validation instruction JSONL examples, including Taglish and Filipino command, safety, and verification cases.
+- Persistent TOML memory CRUD with provenance/confidence, individual/all-item deletion, key syntax/size validation, and expanded credential-like key rejection.
+- Tool risk classes, permission gate, structured JSON proposal parser, strict tool-name and allowed/required argument-name checks, and explicit confirmation decision for consequential actions.
 - CPU capability probe and memory estimate that accounts for tied versus untied embeddings.
 - Android prompt/draft share-chooser scaffold and local non-sensitive preference storage with credential-like key filtering, per-key deletion, export, and clear controls.
 - Android Gradle Kotlin DSL project configuration (SDK 35, JDK 17, AGP 8.7.3, Kotlin 2.0.21); duplicate Groovy build files removed.
@@ -22,7 +22,7 @@ This document describes code on the implementation/600m-core branch. Implementat
 - New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
 - No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
-- The tokenizer is still word-level rather than BPE/Unigram subword tokenization. Byte fallback prevents unknown words for the standard 1M vocabulary profile, but increases sequence length and is not yet benchmarked.
+- The tokenizer is still word-level rather than BPE/Unigram subword tokenization. UTF-8 byte fallback prevents unknown words for the standard 1M vocabulary profile, but increases sequence length and is not yet benchmarked.
 - SFT is an initial reference loop with no quality or scaling benchmark.
 - CUDA/GPU, Metal, ROCm, Android mobile acceleration, mixed precision, quantization, and automatic accelerator selection are not implemented.
 - Runtime probing currently selects CPU only; memory estimates are conservative approximations and not a safety guarantee.
