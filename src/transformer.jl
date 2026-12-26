@@ -1,6 +1,4 @@
-# A deliberately small, transparent reference implementation. It is useful for
-# correctness tests; the 600M profile needs optimized fused attention and
-# GPU-aware batching before any serious pretraining run.
+# Transparent reference implementation. Optimize only after correctness tests pass.
 struct Linear
     weight::Matrix{Float32}
     bias::Vector{Float32}
@@ -25,18 +23,33 @@ struct Transformer
     embedding::Matrix{Float32}
     blocks::Vector{Block}
     final_norm_scale::Vector{Float32}
+    output_projection::Union{Nothing,Matrix{Float32}}
     config::ModelConfig
 end
-Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale)
+Flux.@layer Transformer trainable=(embedding, blocks, final_norm_scale, output_projection)
+
+function validate_model_config(c::ModelConfig)
+    all(>(0), (c.vocab_size, c.hidden_size, c.num_layers,
+               c.num_attention_heads, c.intermediate_size, c.target_parameters)) ||
+        error("Model dimensions and target_parameters must be positive")
+    c.hidden_size % c.num_attention_heads == 0 ||
+        error("hidden_size must be divisible by num_attention_heads")
+    iseven(div(c.hidden_size, c.num_attention_heads)) ||
+        error("Each attention head must have an even dimension for rotary embeddings")
+    true
+end
 
 function Transformer(c::ModelConfig; seed::Int=1337)
-    Random.seed!(seed)
+    validate_model_config(c)
+    rng = MersenneTwister(seed)
     h, v = c.hidden_size, c.vocab_size
     blocks = [Block(Linear(h,h), Linear(h,h), Linear(h,h), Linear(h,h),
                     Linear(h,c.intermediate_size), Linear(c.intermediate_size,h),
                     c.num_attention_heads) for _ in 1:c.num_layers]
-    Transformer(randn(Float32,h,v) .* sqrt(1f0/h), blocks,
-                ones(Float32,h), c)
+    embedding = randn(rng, Float32, h, v) .* sqrt(1f0/h)
+    output_projection = c.tie_embeddings ? nothing :
+        randn(rng, Float32, v, h) .* sqrt(1f0/h)
+    Transformer(embedding, blocks, ones(Float32,h), output_projection, c)
 end
 
 function rmsnorm(x, scale)
@@ -44,19 +57,25 @@ function rmsnorm(x, scale)
 end
 
 function apply_rope(x, heads)
-    head_dim = div(size(x, 1), heads)
+    hidden, sequence = size(x)
+    hidden % heads == 0 || error("Attention width must be divisible by head count")
+    head_dim = div(hidden, heads)
     iseven(head_dim) || error("Rotary attention requires an even head dimension")
     half = div(head_dim, 2)
-    columns = [vcat([begin
+    output = similar(x)
+    frequency_scale = -2f0 * log(10000f0) / head_dim
+    for head in 0:heads-1
         rows = (head * head_dim + 1):((head + 1) * head_dim)
-        part = x[rows, t]
-        angle = Float32.(0:half-1) .* (-2f0 * log(10000f0) / head_dim) .* (t - 1)
-        c, s = cos.(angle), sin.(angle)
-        even, odd = part[1:2:end], part[2:2:end]
-        vec(permutedims(hcat(even .* c .- odd .* s,
-                             even .* s .+ odd .* c)))
-    end for head in 0:heads-1]...) for t in 1:size(x, 2)]
-    hcat(columns...)
+        even_rows, odd_rows = rows[1:2:end], rows[2:2:end]
+        for position in 1:sequence
+            angle = Float32.(0:half-1) .* frequency_scale .* (position - 1)
+            cosine, sine = cos.(angle), sin.(angle)
+            even, odd = x[even_rows, position], x[odd_rows, position]
+            output[even_rows, position] = even .* cosine .- odd .* sine
+            output[odd_rows, position] = even .* sine .+ odd .* cosine
+        end
+    end
+    output
 end
 
 function gelu(x)
@@ -64,11 +83,14 @@ function gelu(x)
 end
 
 function (m::Transformer)(ids::AbstractVector{<:Integer})
+    isempty(ids) && error("Input token sequence cannot be empty")
+    all(id -> 1 <= id <= size(m.embedding, 2), ids) ||
+        error("Input token ID is outside the model vocabulary")
     h = m.embedding[:, Int.(ids)]
     for b in m.blocks
         x = rmsnorm(h, ones(Float32, size(h,1)))
         q, k, v = apply_rope(b.q(x), b.heads), apply_rope(b.k(x), b.heads), b.v(x)
-        # Causal attention, reference path. No key/value cache in training.
+        # Reference causal attention; deliberately favors clarity over speed.
         n, d = size(q,2), div(size(q,1), b.heads)
         columns = [vcat([begin
             rows = (head*d+1):((head+1)*d)
@@ -77,15 +99,18 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
             weights ./ sum(weights)
             v[rows,1:t] * weights
         end for head in 0:b.heads-1]...) for t in 1:n]
-        attended = hcat(columns...)
-        h = h .+ b.out(attended)
+        h = h .+ b.out(hcat(columns...))
         h = h .+ b.down(gelu.(b.up(rmsnorm(h, ones(Float32,size(h,1))))))
     end
-    transpose(m.embedding) * rmsnorm(h, m.final_norm_scale)
+    normalized = rmsnorm(h, m.final_norm_scale)
+    m.output_projection === nothing ?
+        transpose(m.embedding) * normalized :
+        m.output_projection * normalized
 end
 
 function parameter_count(m::Transformer)
     n = length(m.embedding) + length(m.final_norm_scale)
+    m.output_projection === nothing || (n += length(m.output_projection))
     for b in m.blocks, l in (b.q,b.k,b.v,b.out,b.up,b.down)
         n += length(l.weight) + length(l.bias)
     end
