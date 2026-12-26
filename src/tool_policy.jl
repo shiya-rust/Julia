@@ -39,7 +39,7 @@ function tool_decision(spec::ToolSpec; user_confirmed::Bool=false, permission_gr
         return (allowed=false, requires_confirmation=false, reason="Required permission has not been granted")
     if spec.risk_class in (:external_communication, :sensitive_destructive)
         return user_confirmed ?
-            (allowed=true, requires_confirmation=true, reason="Explicit confirmation supplied") :
+            (allowed=true, requires_confirmation=false, reason="Explicit confirmation supplied") :
             (allowed=false, requires_confirmation=true, reason="Show exact action and obtain user confirmation")
     end
     (allowed=true, requires_confirmation=false, reason="Allowed within granted scope")
