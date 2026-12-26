@@ -92,10 +92,25 @@ end
     @test !tool_decision(send_tool; permission_granted=true).allowed
     @test tool_decision(send_tool; permission_granted=true, user_confirmed=true).allowed
     @test !tool_decision(ToolSpec("danger", :prohibited, "blocked"); permission_granted=true).allowed
+    registry = Dict("android.open_app" => read_tool)
+    proposed = parse_tool_call("{\\"tool\\":\\"android.open_app\\",\\"arguments\\":{\\"app\\":\\"Calculator\\"}}", registry)
+    @test proposed.spec.name == "android.open_app"
+    @test proposed.arguments["app"] == "Calculator"
+    @test !authorize_tool_call(proposed; permission_granted=true).allowed
+    @test_throws ErrorException parse_tool_call("{\\"tool\\":\\"unknown\\",\\"arguments\\":{}}", registry)
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
         num_layers=1, num_attention_heads=2, intermediate_size=16), caps; reserve_bytes=0)
     @test profile.backend == :cpu
     @test profile.estimated_bytes > 0
+    mktempdir() do dir
+        checkpoint_path = joinpath(dir, "base.jls")
+        cfg = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+            num_attention_heads=2, intermediate_size=16)
+        model = Transformer(cfg)
+        save_checkpoint(checkpoint_path, model, nothing, 0, train_tokenizer("a b c"))
+        loaded = load_runtime_checkpoint(checkpoint_path, cfg; caps, reserve_bytes=0)
+        @test loaded.profile.backend == :cpu
+    end
 end
