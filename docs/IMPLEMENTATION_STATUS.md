@@ -11,7 +11,7 @@ This document describes the code on the `implementation/600m-core` branch.
 - Parameter counting.
 - AdamW training loop, random initialization, periodic checkpoints, and resume loading.
 - Held-out next-token loss/perplexity script.
-- Tiny CPU development profile and GitHub Actions test workflow.
+- Tiny CPU correctness-test profile, approximately 1M-parameter phone experiment profile (`configs/phone-1m.toml`), and GitHub Actions test workflow.
 
 ## Not yet production-ready
 
@@ -25,8 +25,10 @@ The code is a correctness-oriented first implementation, not a completed or benc
 - The model and optimizer checkpoint path has not yet been validated by a successful end-to-end training run.
 - The CI workflow must pass before this branch is considered merge-ready.
 
-## Safe next gate
+## Current next gate: Julia-1M
 
-Run the CI tests, then run a tiny CPU experiment using `configs/dev-small.toml`. Confirm loss decreases, save a checkpoint, resume from it, and evaluate on a held-out text file. Only after those checks should the implementation be optimized for the 600M profile.
+The active experiment target is approximately 1M parameters, not 600M. Its architecture is defined in `configs/phone-1m.toml`; see `docs/PHONE_1M.md` for the expected parameter count and phone limitations.
+
+Run the CI tests, then run a tiny CPU correctness experiment using `configs/dev-small.toml`, followed by the 1M profile only on a compatible Julia runtime with sufficient available memory. Confirm loss decreases, save a checkpoint, resume from it, and evaluate on a held-out text file. Only after those checks should the implementation be optimized for the 600M profile.
 
 Do not launch paid GPU instances until a parent/account holder has reviewed the provider terms, current price, quota, and budget. Do not use production game servers for training.
