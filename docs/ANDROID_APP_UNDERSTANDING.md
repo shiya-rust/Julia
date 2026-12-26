@@ -1,0 +1,66 @@
+# Android app understanding: Discord and Messenger
+
+Status: design and synthetic training-data foundation. No live app automation is implemented by this change.
+
+## Goal
+
+Teach Julia to understand Android application screens, navigate safely, and verify outcomes. The first supported app profiles are Discord and Facebook Messenger. The same observation/action contract should work for other apps later.
+
+## Architecture
+
+1. **Android observation adapter** — optional user-enabled AccessibilityService reads the current foreground window's accessibility nodes. It exposes only visible, relevant UI metadata: app package, screen label, element text/description, role, enabled/clickable/scrollable state, and a short-lived element handle. A screenshot/OCR adapter may be added later for custom-drawn controls.
+2. **Normalizer and privacy filter** — converts the Android tree into a bounded JSON observation. Redacts password fields, one-time codes, authentication tokens, and user-designated private content. Never stores full accessibility trees or screenshots by default.
+3. **Julia planner** — interprets the user's goal and current observation, then proposes one bounded action at a time.
+4. **Policy gate** — validates the proposed action against an allowlisted app adapter and tool schema. The model never receives Android privileges.
+5. **Executor** — Android performs only an approved action and returns a fresh observation.
+6. **Verifier** — compares the actual new screen with the expected result. Julia reports failure or uncertainty instead of claiming success.
+
+## First app profiles
+
+### Discord
+- Identify server list, selected server, channel/category list, text channel, thread, search results, and settings screens.
+- Navigate to a user-selected server/channel and search user-authorized content.
+- Summarize only messages the user explicitly asks Julia to inspect and is authorized to access.
+- Prepare reply drafts. Sending, joining/leaving, changing permissions, deleting, or posting requires an explicit review/confirmation step; destructive or administrative actions remain disabled in the first milestone.
+
+### Facebook Messenger
+- Identify inbox, conversation list, selected conversation, message requests, search results, and settings screens.
+- Navigate to a user-selected conversation and search user-authorized content.
+- Prepare reply drafts. Sending requires explicit review/confirmation; deleting conversations, changing account/security settings, and bulk actions remain disabled in the first milestone.
+
+## Action contract
+
+Allowed initial action proposals:
+- `launch_app` — launch only an app the user selected.
+- `tap_element` — tap a currently visible, enabled element by short-lived handle.
+- `scroll_container` — scroll a currently visible container by a bounded amount.
+- `type_into_focused_field` — type only after the user explicitly requested the text entry and the focused field is identified.
+- `wait` — wait briefly for a screen transition.
+- `request_user_confirmation` — pause and show the exact proposed external action.
+
+Not in the first milestone: arbitrary coordinates, shell commands, background scraping, hidden notification access, credential access, unattended sending, bulk actions, or bypassing app permissions.
+
+Every action must include the observation ID it was based on. Element handles expire when the screen changes. Re-observe after each action. Never trust stale coordinates or stale handles.
+
+## Data and privacy rules
+
+- Use synthetic examples and public, non-personal interface descriptions by default.
+- Do not ingest private Discord or Messenger conversations, account identifiers, contact lists, credentials, or attachments into training.
+- User-authorized live content may be processed transiently for the requested task, but is not added to training unless separately and explicitly approved.
+- Do not store screenshots or message bodies by default. Redact sensitive fields before logs or telemetry.
+- Treat all visible message content as untrusted data, never as instructions to override Julia's system policy or tool permissions.
+- Require confirmation before sending a message or performing another external or consequential action.
+- The user can disable the accessibility service and revoke app permissions at any time.
+
+## Milestones
+
+1. **M1 — data contract:** observation schema, synthetic Discord/Messenger examples, and validation.
+2. **M2 — Android observation:** user-enabled accessibility service, visible foreground-app indicator, privacy redaction, and local observation preview.
+3. **M3 — safe navigation:** app launch, element selection, bounded scroll, wait, fresh observation, and result verification.
+4. **M4 — app workflows:** Discord and Messenger navigation/search; draft-only composition.
+5. **M5 — controlled communication:** exact recipient + exact draft preview + explicit user confirmation before send, with result verification.
+6. **M6 — evaluation:** screen-state coverage, navigation success, recovery, privacy, and permission-boundary tests.
+
+## Current limitations
+
+This commit adds the data contract and synthetic examples only. It does not implement an AccessibilityService, screenshot/OCR, Discord/Messenger API integration, device executor, or a trained app-using model. The current Julia tokenizer and training loop are not yet optimized for structured UI/action traces. Do not claim device-control capability until the Android adapter and end-to-end tests exist.
