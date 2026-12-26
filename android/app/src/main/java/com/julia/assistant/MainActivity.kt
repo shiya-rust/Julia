@@ -8,6 +8,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.ScrollView
 import android.widget.Toast
 
 /**
@@ -103,7 +104,7 @@ class MainActivity : Activity() {
 
         root.addView(heading)
         root.addView(description)
-        root.addView(request, LinearLayout.LayoutParams(-1, 0, 1f))
+        root.addView(request)
         root.addView(promptButton)
         root.addView(draftButton)
         root.addView(memoryHeading)
@@ -112,7 +113,8 @@ class MainActivity : Activity() {
         root.addView(saveMemory)
         root.addView(memoryList)
         root.addView(clearMemory)
-        setContentView(root)
+        val scroll = ScrollView(this).apply { addView(root) }
+        setContentView(scroll)
         refreshMemory()
     }
 
