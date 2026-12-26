@@ -86,6 +86,8 @@ end
         "risk_class"=>"read_only", "requires_confirmation"=>false,
         "source"=>"synthetic", "split"=>"train")
     @test validate_instruction_record(record)
+    _, assistant_mask = JuliaAI.instruction_tokens(record, tok)
+    @test last(assistant_mask)
     windows = make_instruction_windows([record], tok, 3)
     @test !isempty(windows)
     @test all(length(x) <= 3 && length(x) == length(y) for (x,y) in windows)
