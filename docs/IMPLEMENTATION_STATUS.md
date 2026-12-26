@@ -5,7 +5,7 @@ This document describes code on the implementation/600m-core branch. Implementat
 ## Implemented code
 
 - Julia package entry point and TOML configuration loader.
-- Deterministic baseline whitespace tokenizer with save/load and reserved chat-role markers.
+- Deterministic word-level tokenizer with reserved chat-role markers and UTF-8 byte fallback for out-of-vocabulary words when the configured vocabulary has at least 264 slots.
 - Text corpus loading and next-token window helper.
 - Reference decoder-only Transformer with differentiable adjacent-pair rotary embeddings, deterministic local-RNG initialization, tied/untied output embeddings, parameter counting, AdamW training loop, checkpointing, and resume.
 - JSONL instruction validation, split checking, assistant-only target masks, and supervised fine-tuning loop.
@@ -22,7 +22,7 @@ This document describes code on the implementation/600m-core branch. Implementat
 - New regression tests cover rotary coordinate ordering, deterministic initialization, forward/backward gradients, optimizer updates, checkpoint resume, untied embeddings, invalid model dimensions, invalid training settings, and memory-estimate differences. The latest GitHub Actions run is pending; these changes are not yet CI-verified.
 - No dependency installation or end-to-end training has been run as part of these changes.
 - The 1M profile has not been trained or evaluated on the target EC2.
-- The whitespace tokenizer is not production subword tokenization; out-of-vocabulary instruction words map to the unknown token.
+- The tokenizer is still word-level rather than BPE/Unigram subword tokenization. Byte fallback prevents unknown words for the standard 1M vocabulary profile, but increases sequence length and is not yet benchmarked.
 - SFT is an initial reference loop with no quality or scaling benchmark.
 - CUDA/GPU, Metal, ROCm, Android mobile acceleration, mixed precision, quantization, and automatic accelerator selection are not implemented.
 - Runtime probing currently selects CPU only; memory estimates are conservative approximations and not a safety guarantee.
