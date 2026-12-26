@@ -8,6 +8,11 @@ using Test, JuliaAI, Flux
     rotated = JuliaAI.apply_rope(rotated_input, 1)
     @test rotated[:, 1] == rotated_input[:, 1]
     @test rotated[:, 2] != rotated_input[:, 2]
+    # RoPE must use distinct inverse frequencies for each coordinate pair.
+    @test isapprox(rotated[1:2, 2],
+        Float32[cos(1) - 2sin(1), sin(1) + 2cos(1)]; atol=1f-6)
+    @test isapprox(rotated[3:4, 2],
+        Float32[3cos(0.01) - 4sin(0.01), 3sin(0.01) + 4cos(0.01)]; atol=1f-6)
     @test_throws ErrorException JuliaAI.apply_rope(zeros(Float32, 6, 2), 2)
 
     text = "alpha beta alpha gamma"
