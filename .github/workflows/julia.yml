@@ -51,7 +51,7 @@ jobs:
           julia --project=. scripts/train.jl configs/dev-small.toml
           julia --project=. -e 'using JuliaAI; checkpoint="checkpoints/dev/latest.jls"; manifest="checkpoints/dev/model-manifest.toml"; write_model_manifest(manifest, checkpoint); validate_model_manifest(manifest, checkpoint); println("checkpoint manifest verified")'
           julia --project=. scripts/evaluate.jl checkpoints/dev/latest.jls data/prepared/test.txt 16
-          printf '/exit\\n' | julia --project=. scripts/chat.jl checkpoints/dev/latest.jls 4
+          printf '/exit\n' | julia --project=. scripts/chat.jl checkpoints/dev/latest.jls 4
       - name: Test
         run: julia --project=. -e 'using Pkg; Pkg.test()'
 
