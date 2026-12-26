@@ -1,4 +1,7 @@
 function batch_loss(model, x, y)
+    length(x) == length(y) || error("Input and target sequences must have equal lengths")
+    all(id -> id == 0 || 1 <= id <= model.config.vocab_size, y) ||
+        error("Target token ID is outside the model vocabulary")
     logits = model(x)
     total = zero(Float32)
     active = 0
@@ -14,7 +17,10 @@ function batch_loss(model, x, y)
 end
 
 function evaluate_loss(model, ids, sequence_length::Int; batches::Int=8)
+    batches > 0 || error("batches must be positive")
     length(ids) > sequence_length || error("Validation corpus is too short")
+    all(id -> 1 <= id <= model.config.vocab_size, ids) ||
+        error("Validation token ID is outside the model vocabulary")
     available = length(ids) - sequence_length
     starts = unique(round.(Int, range(1, available; length=min(batches, available))))
     losses = [batch_loss(model, ids[s:s+sequence_length-1],
@@ -25,6 +31,18 @@ end
 function train!(model, ids, cfg::TrainingConfig;
                 tokenizer=nothing, resume=nothing, validation_ids=nothing)
     validate_training_config(cfg)
+    length(ids) > cfg.sequence_length + 1 ||
+        error("Not enough tokenized data for configured sequence length")
+    all(id -> 1 <= id <= model.config.vocab_size, ids) ||
+        error("Training token ID is outside the model vocabulary")
+    if validation_ids !== nothing
+        length(validation_ids) > cfg.sequence_length ||
+            error("Validation corpus needs more tokens than sequence_length")
+        all(id -> 1 <= id <= model.config.vocab_size, validation_ids) ||
+            error("Validation token ID is outside the model vocabulary")
+    end
+    tokenizer === nothing || length(tokenizer.inverse) <= model.config.vocab_size ||
+        error("Tokenizer vocabulary is larger than model vocabulary")
     rng = MersenneTwister(cfg.seed)
     opt = Optimisers.OptimiserChain(Optimisers.ClipGrad(cfg.gradient_clip),
         Optimisers.AdamW(cfg.learning_rate, (0.9, 0.999), cfg.weight_decay))
@@ -34,6 +52,12 @@ function train!(model, ids, cfg::TrainingConfig;
         state = Optimisers.setup(opt, model)
     else
         saved = resume isa AbstractString ? load_checkpoint(resume) : resume
+        config_fields = (:vocab_size, :hidden_size, :num_layers, :num_attention_heads,
+                         :intermediate_size, :tie_embeddings)
+        all(getfield(model.config, field) == getfield(saved.model.config, field)
+            for field in config_fields) ||
+            error("Resume checkpoint model configuration does not match the supplied model")
+        saved.optimizer === nothing && error("Resume checkpoint has no optimizer state")
         model = saved.model
         state = saved.optimizer
         step = saved.step
@@ -95,6 +119,8 @@ end
 function train_instructions!(model, tokenizer::Tokenizer, records, cfg::TrainingConfig;
                              validation_records=nothing, resume=nothing)
     validate_training_config(cfg)
+    length(tokenizer.inverse) <= model.config.vocab_size ||
+        error("Tokenizer vocabulary is larger than model vocabulary")
     windows = make_instruction_windows(records, tokenizer, cfg.sequence_length)
     validation_windows = validation_records === nothing ? nothing :
         make_instruction_windows(validation_records, tokenizer, cfg.sequence_length)
