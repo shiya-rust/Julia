@@ -201,5 +201,17 @@ end
         save_checkpoint(checkpoint_path, model, nothing, 0, train_tokenizer("a b c"))
         loaded = load_runtime_checkpoint(checkpoint_path, cfg; caps, reserve_bytes=UInt64(0))
         @test loaded.profile.backend == :cpu
+        manifest_path = joinpath(dir, "model-manifest.toml")
+        @test write_model_manifest(manifest_path, checkpoint_path) == manifest_path
+        manifest = validate_model_manifest(manifest_path, checkpoint_path; expected_config=cfg)
+        @test manifest["backend"] == "cpu-reference"
+        @test manifest["parameter_count"] == parameter_count(model)
+        @test_throws ErrorException validate_model_manifest(manifest_path, checkpoint_path; expected_config=untied)
+        tampered_path = joinpath(dir, "tampered.jls")
+        cp(checkpoint_path, tampered_path)
+        open(tampered_path, "a") do io
+            write(io, "tamper")
+        end
+        @test_throws ErrorException validate_model_manifest(manifest_path, tampered_path)
     end
 end
