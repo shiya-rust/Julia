@@ -1,6 +1,6 @@
 # Android app understanding: Discord and Messenger
 
-Status: design and synthetic training-data foundation. No live app automation is implemented by this change.
+Status: synthetic training-data foundation plus an optional read-only Android accessibility observer. Navigation actions and model integration are not implemented yet.
 
 ## Goal
 
@@ -63,4 +63,4 @@ Every action must include the observation ID it was based on. Element handles ex
 
 ## Current limitations
 
-This commit adds the data contract and synthetic examples only. It does not implement an AccessibilityService, screenshot/OCR, Discord/Messenger API integration, device executor, or a trained app-using model. The current Julia tokenizer and training loop are not yet optimized for structured UI/action traces. Do not claim device-control capability until the Android adapter and end-to-end tests exist.
+The Android project now includes an optional AccessibilityService restricted to Discord and Messenger package IDs. It emits a bounded, in-memory structural snapshot of interactive controls and deliberately excludes visible message text, contact/channel names, screenshots, notifications, and credentials. The companion app provides a button to open Android Accessibility settings and a structural preview. The service is observe-only: it cannot tap, type, scroll, send, or invoke Julia inference. Screenshot/OCR, user-requested content reading, action execution, and a trained app-using model are not implemented. The current Julia tokenizer and training loop are not yet optimized for structured UI/action traces. Do not claim full device-control capability until Android build and physical-device tests pass.
