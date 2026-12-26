@@ -34,11 +34,11 @@ git clone --branch data/instruction-corpus-v2 https://github.com/shiya-rust/Juli
 cd Julia
 ```
 
-The repository is private, so GitHub must already be authenticated for this host. Do not paste a personal access token into shell history or chat. If the branch has been merged into `main), clone `main` instead.
+The repository is private, so GitHub must already be authenticated for this host. Do not paste a personal access token into shell history or chat. If the branch has been merged into `main`, clone `main` instead.
 
 ## 3. Install Julia dependencies
 
-Use Julia 1.10 and instantiate the pinned project environment:
+Use Julia 1.10 and instantiate the project environment:
 
 ```bash
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
@@ -125,14 +125,7 @@ julia --project=. scripts/train_instructions.jl \
   --resume checkpoints/phone-1m/latest-instructions.jls
 ```
 
-To save a qualitative review report with generated answers:
-
-```bash
-julia --project=. scripts/evaluate_instructions.jl \
-  checkpoints/phone-1m/latest-instructions.jls \
-  data/instructions/validation.jsonl \
-  checkpoints/phone-1m/instruction-review.json
-```
+To save a qualitative review report with generated answers, use the evaluation command below and include the report path as the third argument.
 
 
 The SFT script writes instruction-stage checkpoints under the configured checkpoint directory. It starts a new optimizer stage. Keep the base checkpoint unchanged.
