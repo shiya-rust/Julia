@@ -41,8 +41,9 @@ end
 
 function select_runtime_profile(config::ModelConfig, caps::RuntimeCapabilities=detect_runtime();
                                 reserve_bytes::UInt64=UInt64(2) * 1024^3,
-                                bytes_per_parameter::Int=4)
-    needed = estimate_model_memory(config; bytes_per_parameter)
+                                bytes_per_parameter::Int=4,
+                                context_length::Int=256, batch_size::Int=1)
+    needed = estimate_model_memory(config; bytes_per_parameter, context_length, batch_size)
     usable = caps.free_memory_bytes > reserve_bytes ? caps.free_memory_bytes - reserve_bytes : UInt64(0)
     fits = usable >= needed
     (backend=:cpu, precision=:fp32, estimated_bytes=needed,
