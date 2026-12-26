@@ -10,6 +10,7 @@ isempty(files) && error("No input files found in $raw_dir")
 
 seen = Set{String}()
 documents = Tuple{String,String}[]
+splits = Dict("train"=>String[], "validation"=>String[], "test"=>String[])
 sources = Any[]
 for path in files
     raw = read(path, String)
