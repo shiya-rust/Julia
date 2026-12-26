@@ -41,3 +41,16 @@ function select_runtime_profile(config::ModelConfig, caps::RuntimeCapabilities=d
      reason=fits ? "CPU profile fits conservative free-memory estimate" :
                    "Insufficient free memory after safety reserve")
 end
+
+function load_runtime_checkpoint(path::AbstractString, config::ModelConfig;
+                                caps::RuntimeCapabilities=detect_runtime(),
+                                reserve_bytes::UInt64=UInt64(2) * 1024^3)
+    profile = select_runtime_profile(config, caps; reserve_bytes)
+    profile.fits || error("Model does not fit this runtime's conservative memory budget: $(profile.reason)")
+    saved = load_checkpoint(path)
+    parameter_count(saved.model) > 0 || error("Checkpoint contains an empty model")
+    saved.model.config.vocab_size == config.vocab_size ||
+        error("Checkpoint and requested model configurations do not match")
+    (model=saved.model, tokenizer=saved.tokenizer, checkpoint=saved,
+     capabilities=caps, profile=profile)
+end
