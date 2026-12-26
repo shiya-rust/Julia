@@ -90,11 +90,19 @@ def main() -> int:
 
     try:
         from datasets import load_dataset
+        from huggingface_hub import HfApi
     except ImportError:
         print('Missing dependency. Run: python -m pip install "datasets>=3,<5"', file=sys.stderr)
         return 2
 
-    dataset = load_dataset(DATASET_ID, revision=args.revision)
+    # Resolve mutable names (for example, main) once, then load by immutable
+    # commit SHA so the dataset cannot change halfway through this import.
+    resolved_revision = HfApi().dataset_info(
+        repo_id=DATASET_ID, repo_type="dataset", revision=args.revision
+    ).sha
+    if not resolved_revision:
+        raise RuntimeError(f"Could not resolve dataset revision: {args.revision}")
+    dataset = load_dataset(DATASET_ID, revision=resolved_revision)
     raw_splits = {str(k).casefold(): v for k, v in dataset.items()}
     if "train" not in raw_splits:
         raise RuntimeError(f"Dataset has no train split: {sorted(raw_splits)}")
@@ -112,7 +120,7 @@ def main() -> int:
 
     def consume(rows, target_name):
         for index, row in enumerate(rows):
-            record = row_to_record(dict(row), target_name, args.revision, index, args.min_judge_score)
+            record = row_to_record(dict(row), target_name, resolved_revision, index, args.min_judge_score)
             if record is None:
                 rejected["quality_or_missing_fields"] += 1
                 continue
@@ -164,6 +172,7 @@ def main() -> int:
         "dataset_url": DATASET_URL,
         "license": LICENSE,
         "revision_requested": args.revision,
+        "revision_resolved": resolved_revision,
         "split_policy": split_policy,
         "minimum_judge_score": args.min_judge_score,
         "filter": {"quality_bucket": "A", "contamination_verdict": "clean"},
