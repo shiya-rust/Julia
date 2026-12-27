@@ -8,7 +8,7 @@ Julia is a from-scratch language-model project intended to become a portable, ha
 - Memory: persistent, editable, exportable, and user-controlled; separate from model weights.
 - Portability: detect hardware, select only verified backends and compatible model artifacts, and fall back to CPU when possible.
 
-See docs/ASSISTANT_BLUEPRINT.md, docs/HARDWARE_PORTABILITY.md, docs/AWS_1M_TRAINING.md, docs/1M_CHECKPOINT_FREEZE.md, docs/MODEL_EXPORT_AND_QUANTIZATION.md, and android/README.md.
+See docs/ASSISTANT_BLUEPRINT.md, docs/HARDWARE_PORTABILITY.md, docs/AWS_1M_TRAINING.md, docs/1M_CHECKPOINT_FREEZE.md, docs/MODEL_EXPORT_AND_QUANTIZATION.md, docs/ANDROID_MODEL_PACKAGING.md, and android/README.md.
 
 ## Model roadmap
 
