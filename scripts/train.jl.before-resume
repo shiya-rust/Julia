@@ -1,0 +1,48 @@
+#!/usr/bin/env julia
+using JuliaAI
+
+length(ARGS) == 1 ||
+    error("Usage: julia --project=. scripts/train.jl CONFIG.toml")
+
+cfg = load_config(ARGS[1])
+JuliaAI.require_training_memory(cfg.model, cfg.training)
+
+isfile(cfg.training.data_path) ||
+    error("Training corpus not found: $(cfg.training.data_path)")
+
+mkpath(cfg.training.checkpoint_dir)
+
+tokenizer = JuliaAI.train_tokenizer_from_file(
+    cfg.training.data_path;
+    vocab_size=cfg.model.vocab_size
+)
+
+save_tokenizer(
+    joinpath(cfg.training.checkpoint_dir, "tokenizer.jls"),
+    tokenizer
+)
+
+ids = JuliaAI.load_or_build_token_cache(
+    cfg.training.data_path,
+    joinpath(cfg.training.checkpoint_dir, "train.tokens.u32"),
+    tokenizer
+)
+
+model = Transformer(cfg.model; seed=cfg.training.seed)
+
+println("Model: $(cfg.model.name)")
+println("Parameters: $(parameter_count(model))")
+println("Training tokens: $(length(ids))")
+println("Storage: memory-mapped UInt32")
+println("Starting base-model training...")
+
+train!(model, ids, cfg.training; tokenizer)
+
+checkpoint_path = joinpath(cfg.training.checkpoint_dir, "latest.jls")
+manifest_path = joinpath(cfg.training.checkpoint_dir, "model-manifest.toml")
+
+write_model_manifest(manifest_path, checkpoint_path)
+validate_model_manifest(manifest_path, checkpoint_path;
+                        expected_config=cfg.model)
+
+println("Training completed: $checkpoint_path")

@@ -45,24 +45,30 @@ using Test, JuliaAI, Flux
     @test length(generated) <= 2
     @test all(id -> 1 <= id <= cfg.vocab_size, generated)
     @test parameter_count(model) > 0
+    @test parameter_count(model) == JuliaAI.estimate_model_parameters(cfg)
     gradients = Flux.gradient(model) do current
         JuliaAI.batch_loss(current, [1,2,3], [2,3,4])
     end
     @test gradients[1] !== nothing
     @test all(isfinite, gradients[1].embedding)
+    @test all(isfinite, gradients[1].blocks[1].attn_norm_scale)
+    @test all(isfinite, gradients[1].blocks[1].mlp_norm_scale)
     untied = Transformer(ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
         num_attention_heads=2, intermediate_size=16, tie_embeddings=false))
     @test untied.output_projection !== nothing
     @test size(untied([1,2])) == (16,2)
     @test parameter_count(untied) > parameter_count(model)
     @test_throws ErrorException JuliaAI.validate_training_config(TrainingConfig(learning_rate=0))
+    @test_throws ErrorException JuliaAI.validate_training_config(TrainingConfig(micro_batch_size=0))
+    @test_throws ErrorException JuliaAI.validate_training_config(TrainingConfig(gradient_accumulation_steps=0))
     @test_throws ErrorException Transformer(ModelConfig(vocab_size=16, hidden_size=6,
         num_layers=1, num_attention_heads=2, intermediate_size=12))
 
     mktempdir() do dir
         train_cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=2,
                                    checkpoint_every_steps=1, validation_every_steps=1,
-                                   validation_batches=1, learning_rate=1e-3)
+                                   validation_batches=1, learning_rate=1e-3,
+                                   micro_batch_size=2, gradient_accumulation_steps=2)
         ids = repeat([tok.vocab["alpha"], tok.vocab["beta"], tok.vocab["gamma"]], 5)
         original_embedding = copy(model.embedding)
         trained = train!(model, ids, train_cfg; tokenizer=tok, validation_ids=ids)
@@ -75,7 +81,8 @@ using Test, JuliaAI, Flux
         @test size(trained([1,2])) == (16,2)
         resumed_cfg = TrainingConfig(checkpoint_dir=dir, steps=2, sequence_length=2,
             checkpoint_every_steps=1, validation_every_steps=1,
-            validation_batches=1, learning_rate=1e-3)
+            validation_batches=1, learning_rate=1e-3,
+            micro_batch_size=2, gradient_accumulation_steps=2)
         train!(trained, ids, resumed_cfg; tokenizer=tok,
                resume=joinpath(dir, "latest.jls"), validation_ids=ids)
         @test load_checkpoint(joinpath(dir, "latest.jls")).step == 2
@@ -110,7 +117,8 @@ end
     mktempdir() do dir
         cfg = TrainingConfig(checkpoint_dir=dir, steps=1, sequence_length=8,
             checkpoint_every_steps=1, validation_every_steps=1,
-            validation_batches=1, learning_rate=1e-3)
+            validation_batches=1, learning_rate=1e-3,
+            micro_batch_size=2, gradient_accumulation_steps=2)
         trained = train_instructions!(small_model, tok, [record], cfg;
                                       validation_records=[validation_record])
         saved = load_checkpoint(joinpath(dir, "latest-instructions.jls"))
@@ -122,7 +130,8 @@ end
 
         resumed_cfg = TrainingConfig(checkpoint_dir=dir, steps=2, sequence_length=8,
             checkpoint_every_steps=1, validation_every_steps=1,
-            validation_batches=1, learning_rate=1e-3)
+            validation_batches=1, learning_rate=1e-3,
+            micro_batch_size=2, gradient_accumulation_steps=2)
         resumed = train_instructions!(trained, tok, [record], resumed_cfg;
             validation_records=[validation_record],
             resume=joinpath(dir, "latest-instructions.jls"))
@@ -199,6 +208,33 @@ end
     disabled_call = parse_tool_call(raw"""{"tool":"android.open_app","arguments":{"app":"Calculator"}}""",
                                     disabled_registry)
     @test !authorize_tool_call(disabled_call; permission_granted=true).allowed
+    tiny_cfg = ModelConfig(vocab_size=16, hidden_size=8, num_layers=1,
+        num_attention_heads=2, intermediate_size=16)
+    tiny_training = TrainingConfig(sequence_length=16)
+    ample_caps = RuntimeCapabilities("test", "x86_64", 4,
+        UInt64(8) * 1024^3, UInt64(8) * 1024^3, "none", "cpu")
+    safe_profile = JuliaAI.select_training_profile(tiny_cfg, tiny_training,
+        ample_caps; reserve_bytes=UInt64(0))
+    @test safe_profile.fits
+    @test safe_profile.estimated_bytes > 0
+    larger_microbatch = TrainingConfig(sequence_length=16, micro_batch_size=2)
+    larger_profile = JuliaAI.select_training_profile(tiny_cfg,
+        larger_microbatch, ample_caps; reserve_bytes=UInt64(0))
+    @test larger_profile.estimated_bytes > safe_profile.estimated_bytes
+
+    low_caps = RuntimeCapabilities("test", "x86_64", 4,
+        UInt64(8) * 1024^3, UInt64(1), "none", "cpu")
+    unsafe_profile = JuliaAI.select_training_profile(tiny_cfg, tiny_training,
+        low_caps; reserve_bytes=UInt64(0))
+    @test !unsafe_profile.fits
+    @test_throws ErrorException JuliaAI.require_training_memory(
+        tiny_cfg, tiny_training; caps=low_caps, reserve_bytes=UInt64(0))
+
+    longer_training = TrainingConfig(sequence_length=512)
+    longer_profile = JuliaAI.select_training_profile(tiny_cfg,
+        longer_training, ample_caps; reserve_bytes=UInt64(0))
+    @test longer_profile.estimated_bytes > safe_profile.estimated_bytes
+
     caps = detect_runtime()
     @test caps.logical_cpus > 0
     profile = select_runtime_profile(ModelConfig(vocab_size=16, hidden_size=8,
@@ -242,11 +278,16 @@ end
     config_path = normpath(joinpath(@__DIR__, "..", "configs", "phone-1m.toml"))
     run = load_config(config_path)
     @test run.model.name == "Julia-1M"
-    @test JuliaAI.estimate_model_parameters(run.model) == 1_003_648
+    @test JuliaAI.estimate_model_parameters(run.model) == 1_004_672
     @test abs(JuliaAI.estimate_model_parameters(run.model) -
               run.model.target_parameters) / run.model.target_parameters < 0.01
+    cpu_profile_path = normpath(joinpath(@__DIR__, "..", "configs", "cpu-600m.toml"))
+    cpu_profile = load_config(cpu_profile_path)
+    @test cpu_profile.training.micro_batch_size == 1
+    @test cpu_profile.training.gradient_accumulation_steps == 2
+
     model = Transformer(run.model; seed=7)
-    @test parameter_count(model) == 1_003_648
+    @test parameter_count(model) == 1_004_672
     logits = model([1, 2])
     @test size(logits) == (run.model.vocab_size, 2)
     @test all(isfinite, logits)

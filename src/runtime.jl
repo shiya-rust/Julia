@@ -8,9 +8,25 @@ struct RuntimeCapabilities
     backend::String
 end
 
+function linux_available_memory_bytes()
+    if Sys.islinux() && isfile("/proc/meminfo")
+        for line in eachline("/proc/meminfo")
+            if startswith(line, "MemAvailable:")
+                fields = split(line)
+                length(fields) >= 2 && return parse(UInt64, fields[2]) * UInt64(1024)
+            end
+        end
+    end
+    try
+        UInt64(Sys.free_memory())
+    catch
+        UInt64(0)
+    end
+end
+
 function detect_runtime()
     total = try UInt64(Sys.total_memory()) catch; UInt64(0) end
-    free = try UInt64(Sys.free_memory()) catch; UInt64(0) end
+    free = linux_available_memory_bytes()
     RuntimeCapabilities(string(Sys.KERNEL), string(Sys.ARCH), Sys.CPU_THREADS,
                         total, free, "unknown", "cpu")
 end
@@ -22,7 +38,7 @@ function estimate_model_parameters(config::ModelConfig)
     embedding = h * v
     output = config.tie_embeddings ? 0 : h * v
     final_norm = h
-    per_layer = 4 * (h * h + h) + (i * h + i) + (h * i + h)
+    per_layer = 4 * (h * h + h) + (i * h + i) + (h * i + h) + 2 * h
     embedding + output + final_norm + layers * per_layer
 end
 
@@ -37,6 +53,68 @@ function estimate_model_memory(config::ModelConfig; bytes_per_parameter::Int=4,
     workspace = UInt64(batch_size) * UInt64(context_length) *
                 UInt64(config.hidden_size) * UInt64(8)
     weights + workspace
+end
+
+# Conservative FP32 training estimate. This is a planning bound, not a
+# measurement of the allocations made by Flux or the Julia allocator.
+function estimate_training_memory(config::ModelConfig;
+                                  context_length::Int=256, batch_size::Int=1)
+    context_length > 0 && batch_size > 0 ||
+        error("context_length and batch_size must be positive")
+
+    parameters = BigInt(estimate_model_parameters(config))
+    h = BigInt(config.hidden_size)
+    layers = BigInt(config.num_layers)
+    heads = BigInt(config.num_attention_heads)
+    seq = BigInt(context_length)
+    batch = BigInt(batch_size)
+
+    # FP32 weights + gradients + AdamW first/second moments.
+    training_state = parameters * 16
+
+    # Approximate retained layer activations for forward/backward.
+    activations = batch * seq * h * layers * 4 * 12
+
+    # Attention score/probability and intermediate workspace allowance.
+    attention = batch * layers * heads * seq * seq * 4 * 2
+    workspace = batch * seq * h * 4 * 8
+
+    total = training_state + activations + attention + workspace
+    total <= typemax(UInt64) || error("Training memory estimate overflow")
+    UInt64(total)
+end
+
+function select_training_profile(config::ModelConfig, training::TrainingConfig,
+                                 caps::RuntimeCapabilities=detect_runtime();
+                                 reserve_bytes::UInt64=UInt64(2) * 1024^3,
+                                 batch_size::Int=training.micro_batch_size)
+    needed = estimate_training_memory(config;
+        context_length=training.sequence_length, batch_size)
+    usable = caps.free_memory_bytes > reserve_bytes ?
+        caps.free_memory_bytes - reserve_bytes : UInt64(0)
+    fits = usable >= needed
+
+    (backend=:cpu, precision=:fp32, estimated_bytes=needed,
+     available_bytes=caps.free_memory_bytes, reserve_bytes,
+     usable_bytes=usable, fits,
+     reason=fits ? "Estimated training memory fits the available budget" :
+                   "Insufficient available memory after safety reserve")
+end
+
+function require_training_memory(config::ModelConfig, training::TrainingConfig;
+                                  caps::RuntimeCapabilities=detect_runtime(),
+                                  reserve_bytes::UInt64=UInt64(2) * 1024^3)
+    profile = select_training_profile(config, training, caps; reserve_bytes)
+    mib(x) = round(Float64(x) / 1024^2; digits=1)
+
+    println("Training memory preflight:")
+    println("  estimated requirement: $(mib(profile.estimated_bytes)) MiB")
+    println("  available memory:      $(mib(profile.available_bytes)) MiB")
+    println("  safety reserve:        $(mib(profile.reserve_bytes)) MiB")
+    println("  usable memory:         $(mib(profile.usable_bytes)) MiB")
+
+    profile.fits || error("Training stopped before model loading: $(profile.reason)")
+    profile
 end
 
 function select_runtime_profile(config::ModelConfig, caps::RuntimeCapabilities=detect_runtime();

@@ -16,6 +16,35 @@ function batch_loss(model, x, y)
     total / active
 end
 
+# Accumulate Flux gradients without flattening the model's nested structure.
+function add_gradients(a::NamedTuple, b::NamedTuple)
+    keys(a) == keys(b) || error("Gradient structures do not match")
+    NamedTuple{keys(a)}(map(add_gradients, values(a), values(b)))
+end
+
+function add_gradients(a::AbstractArray{<:Number}, b::AbstractArray{<:Number})
+    size(a) == size(b) || error("Gradient array dimensions do not match")
+    a .+ b
+end
+
+function add_gradients(a::AbstractVector, b::AbstractVector)
+    length(a) == length(b) || error("Gradient vector lengths do not match")
+    map(add_gradients, a, b)
+end
+
+add_gradients(a::Number, b::Number) = a + b
+add_gradients(::Nothing, ::Nothing) = nothing
+
+function scale_gradients(g::NamedTuple, factor::Real)
+    NamedTuple{keys(g)}(map(v -> scale_gradients(v, factor), values(g)))
+end
+
+scale_gradients(g::AbstractArray{<:Number}, factor::Real) = g .* factor
+scale_gradients(g::Number, factor::Real) = g * factor
+scale_gradients(g::AbstractVector, factor::Real) =
+    map(v -> scale_gradients(v, factor), g)
+scale_gradients(::Nothing, ::Real) = nothing
+
 function evaluate_loss(model, ids, sequence_length::Int; batches::Int=8)
     batches > 0 || error("batches must be positive")
     length(ids) > sequence_length || error("Validation corpus is too short")
@@ -72,17 +101,39 @@ function train!(model, ids, cfg::TrainingConfig;
             error("Validation corpus needs more tokens than sequence_length")
     end
     while step < cfg.steps
-        start = rand(rng, 1:length(ids)-cfg.sequence_length)
-        x = Int.(ids[start:start+cfg.sequence_length-1])
-        y = Int.(ids[start+1:start+cfg.sequence_length])
-        grads = Flux.gradient(model) do current
-            batch_loss(current, x, y)
+        accumulated = nothing
+        last_microbatch = nothing
+
+        for _ in 1:cfg.gradient_accumulation_steps
+            samples = [
+                begin
+                    start = rand(rng, 1:length(ids)-cfg.sequence_length)
+                    (Int.(ids[start:start+cfg.sequence_length-1]),
+                     Int.(ids[start+1:start+cfg.sequence_length]))
+                end
+                for _ in 1:cfg.micro_batch_size
+            ]
+            last_microbatch = samples
+
+            grads = Flux.gradient(model) do current
+                sum(batch_loss(current, x, y) for (x, y) in samples) /
+                    length(samples)
+            end
+
+            grads[1] === nothing && error("Gradient computation returned nothing")
+            accumulated = accumulated === nothing ? grads[1] :
+                add_gradients(accumulated, grads[1])
         end
-        state, model = Optimisers.update(state, model, grads[1])
+
+        averaged = scale_gradients(accumulated,
+            1 / cfg.gradient_accumulation_steps)
+        state, model = Optimisers.update(state, model, averaged)
         step += 1
 
         if step % 10 == 0
-            println("step=$step train_loss=$(batch_loss(model,x,y)) parameters=$(parameter_count(model))")
+            train_loss = sum(batch_loss(model, x, y)
+                for (x, y) in last_microbatch) / length(last_microbatch)
+            println("step=$step train_loss=$train_loss parameters=$(parameter_count(model))")
         end
 
         metadata = Dict{String,Any}("best_validation_loss"=>best_validation_loss)
@@ -147,14 +198,32 @@ function train_instructions!(model, tokenizer::Tokenizer, records, cfg::Training
     end
     mkpath(cfg.checkpoint_dir)
     while step < cfg.steps
-        x, y = rand(rng, windows)
-        grads = Flux.gradient(model) do current
-            batch_loss(current, x, y)
+        accumulated = nothing
+        last_microbatch = nothing
+
+        for _ in 1:cfg.gradient_accumulation_steps
+            samples = [rand(rng, windows) for _ in 1:cfg.micro_batch_size]
+            last_microbatch = samples
+
+            grads = Flux.gradient(model) do current
+                sum(batch_loss(current, x, y) for (x, y) in samples) /
+                    length(samples)
+            end
+
+            grads[1] === nothing && error("Instruction gradient computation returned nothing")
+            accumulated = accumulated === nothing ? grads[1] :
+                add_gradients(accumulated, grads[1])
         end
-        state, model = Optimisers.update(state, model, grads[1])
+
+        averaged = scale_gradients(accumulated,
+            1 / cfg.gradient_accumulation_steps)
+        state, model = Optimisers.update(state, model, averaged)
         step += 1
+
         if step % 10 == 0
-            println("instruction_step=$step loss=$(batch_loss(model,x,y))")
+            train_loss = sum(batch_loss(model, x, y)
+                for (x, y) in last_microbatch) / length(last_microbatch)
+            println("instruction_step=$step loss=$train_loss")
         end
         if validation_windows !== nothing && step % cfg.validation_every_steps == 0
             val_loss = evaluate_instruction_loss(model, validation_windows)

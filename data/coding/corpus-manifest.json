@@ -1,0 +1,60 @@
+{
+  "dataset": "PiotrSty/code-search-net-mit",
+  "revision": "e7b053345de5afdd7999699ba040ebf65f77ef9f",
+  "input_rows": 311005,
+  "languages_included": [
+    "python",
+    "java",
+    "go",
+    "ruby"
+  ],
+  "source_splits_preserved": true,
+  "license_policy": "Only rows marked MIT with a non-empty license_source were accepted. Original repository and license URLs are retained in provenance. Dataset curation MIT does not replace upstream attribution obligations.",
+  "limitations": [
+    "Four languages only: Python, Java, Go, Ruby.",
+    "Documentation-to-code pairs are automatically derived, not human reviewed.",
+    "Dataset documentation reports that PII and vendored/generated code were not screened.",
+    "This is a substantial seed corpus, not a complete coding corpus."
+  ],
+  "splits": {
+    "train": {
+      "rows_seen": 281635,
+      "code_records": 281635,
+      "instruction_records": 272407,
+      "rejected": 0,
+      "duplicates": 0,
+      "languages": {
+        "go": 77819,
+        "java": 48938,
+        "python": 117131,
+        "ruby": 37747
+      }
+    },
+    "validation": {
+      "rows_seen": 14041,
+      "code_records": 14041,
+      "instruction_records": 13671,
+      "rejected": 0,
+      "duplicates": 0,
+      "languages": {
+        "go": 2983,
+        "java": 1208,
+        "python": 8194,
+        "ruby": 1656
+      }
+    },
+    "test": {
+      "rows_seen": 15329,
+      "code_records": 15329,
+      "instruction_records": 14826,
+      "rejected": 0,
+      "duplicates": 0,
+      "languages": {
+        "go": 6001,
+        "java": 2586,
+        "python": 5206,
+        "ruby": 1536
+      }
+    }
+  }
+}

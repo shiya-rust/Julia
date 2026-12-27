@@ -1,0 +1,30 @@
+# Proposed first full model configuration. Verify exact parameter count in code.
+# The current dimensions estimate approximately 592M parameters with tied embeddings.
+[model]
+name = "Julia-300M"
+architecture = "decoder-only-transformer"
+weights = "random_initialization"
+language = "Julia"
+vocab_size = 32000
+hidden_size = 1024
+num_layers = 16
+num_attention_heads = 16
+num_key_value_heads = 20
+intermediate_size = 6144
+mlp_activation = "gelu"
+tie_embeddings = true
+target_parameters = 300000000
+
+[training]
+device = "cuda_if_available_else_cpu"
+objective = "next_token_prediction"
+micro_batch_size = 1
+sequence_length = 256
+gradient_accumulation_steps = 2
+precision = "mixed_if_supported"
+optimizer = "AdamW"
+checkpoint_every_steps = 100
+seed = 1337
+
+# This is a target profile, not a claim that the current implementation exists
+# or that a particular GPU is guaranteed to fit it. Measure actual memory.

@@ -1,6 +1,6 @@
 module JuliaAI
 
-using Random, TOML, Flux, Optimisers, Serialization, SHA, JSON, Dates
+using Random, TOML, Flux, Optimisers, Serialization, SHA, JSON, Dates, Mmap
 
 include("config.jl")
 include("tokenizer.jl")

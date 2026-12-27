@@ -1,0 +1,17 @@
+manifest_version = 1
+checkpoint_file = "latest.jls"
+intermediate_size = 384
+checkpoint_bytes = 12102811
+tie_embeddings = true
+parameter_count = 1003648
+checkpoint_sha256 = "038d073b93b788c4e020f243b63d8f9fd997bf25ef35bd9906f8de058c5d30aa"
+vocab_size = 2688
+artifact_format = "Julia Serialization"
+backend = "cpu-reference"
+precision = "fp32"
+num_layers = 4
+verified_accelerators = []
+tokenizer_vocab_size = 2688
+model_family = "JuliaAI decoder-only reference transformer"
+hidden_size = 128
+num_attention_heads = 4

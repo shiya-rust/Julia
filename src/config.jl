@@ -17,6 +17,8 @@ Base.@kwdef struct TrainingConfig
     checkpoint_dir::String = "checkpoints"
     steps::Int = 1000
     sequence_length::Int = 256
+    micro_batch_size::Int = 1
+    gradient_accumulation_steps::Int = 1
     learning_rate::Float64 = 3e-4
     weight_decay::Float64 = 0.1
     gradient_clip::Float64 = 1.0
@@ -33,6 +35,10 @@ function validate_training_config(t::TrainingConfig)
     all(>(0), (t.validation_every_steps, t.validation_batches, t.steps,
                t.sequence_length, t.checkpoint_every_steps)) ||
         error("Training counts and intervals must be positive")
+    t.micro_batch_size > 0 ||
+        error("micro_batch_size must be positive")
+    t.gradient_accumulation_steps > 0 ||
+        error("gradient_accumulation_steps must be positive")
     isfinite(t.learning_rate) && t.learning_rate > 0 ||
         error("learning_rate must be finite and positive")
     isfinite(t.weight_decay) && t.weight_decay >= 0 ||
@@ -63,6 +69,8 @@ function load_config(path::AbstractString)
         checkpoint_dir=get(t, "checkpoint_dir", "checkpoints"),
         steps=get(t, "steps", 1000),
         sequence_length=get(t, "sequence_length", 256),
+        micro_batch_size=get(t, "micro_batch_size", 1),
+        gradient_accumulation_steps=get(t, "gradient_accumulation_steps", 1),
         learning_rate=get(t, "learning_rate", 3e-4),
         weight_decay=get(t, "weight_decay", 0.1),
         gradient_clip=get(t, "gradient_clip", 1.0),

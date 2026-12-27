@@ -1,0 +1,84 @@
+{
+  "dataset": "Code-v1",
+  "input_sources": 8,
+  "input_shards": 46,
+  "input_manifest_tokens": 2000000000,
+  "unique_records": 2413574,
+  "records": {
+    "records_seen": 2541336,
+    "train_records": 2172269,
+    "train_source_tokens": 1721811440,
+    "test_records": 121077,
+    "test_source_tokens": 96830993,
+    "validation_records": 120228,
+    "validation_source_tokens": 92857608,
+    "excluded_license": 127762
+  },
+  "source_statistics": {
+    "stackv2_edu": {
+      "seen": 1519870,
+      "train": 1330092,
+      "test": 74530,
+      "validation": 73632
+    },
+    "stackv2_production": {
+      "seen": 28742,
+      "train": 24657,
+      "validation": 1318,
+      "test": 1279
+    },
+    "commitpack": {
+      "seen": 683340,
+      "train": 559526,
+      "test": 30912,
+      "validation": 31009
+    },
+    "stackexchange_programming": {
+      "seen": 190694,
+      "train": 153387,
+      "validation": 8462,
+      "test": 8539
+    },
+    "arxiv_cs_math": {
+      "seen": 22,
+      "train": 18,
+      "test": 2,
+      "validation": 1
+    },
+    "repository_docs": {
+      "seen": 68033,
+      "train": 59013,
+      "test": 3274,
+      "validation": 3288
+    },
+    "python_peps": {
+      "seen": 488,
+      "train": 436,
+      "test": 27,
+      "validation": 25
+    },
+    "wikimedia": {
+      "seen": 50147,
+      "train": 45140,
+      "validation": 2493,
+      "test": 2514
+    }
+  },
+  "license_statistics": {
+    "MIT": 1533093,
+    "BSD-3-Clause": 114154,
+    "Apache-2.0": 457428,
+    "ISC": 14583,
+    "Unlicense": 20717,
+    "CC0-1.0": 10687,
+    "BSD-2-Clause": 39415,
+    "0BSD": 2453,
+    "CC-BY-SA-3.0": 119251,
+    "CC-BY-SA-4.0": 101284,
+    "CC-BY-4.0": 21,
+    "Public Domain": 488
+  },
+  "split_ratio": "90/5/5 deterministic content-hash split",
+  "token_count_note": "Source tokenizer counts, not Julia tokenizer counts.",
+  "training_started": false
+}

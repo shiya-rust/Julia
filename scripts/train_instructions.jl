@@ -4,6 +4,7 @@ using JuliaAI
 length(ARGS) in (3,4,5,6) ||
     error("Usage: julia --project=. scripts/train_instructions.jl CONFIG.toml BASE_CHECKPOINT.jls TRAIN.jsonl [VALIDATION.jsonl] [--resume INSTRUCTION_CHECKPOINT.jls]")
 cfg = load_config(ARGS[1])
+JuliaAI.require_training_memory(cfg.model, cfg.training)
 base = load_checkpoint(ARGS[2])
 base.tokenizer === nothing && error("Base checkpoint does not contain a tokenizer")
 length(base.tokenizer.inverse) <= cfg.model.vocab_size ||

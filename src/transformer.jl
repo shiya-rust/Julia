@@ -15,6 +15,8 @@ struct Block
     out::Linear
     up::Linear
     down::Linear
+    attn_norm_scale::Vector{Float32}
+    mlp_norm_scale::Vector{Float32}
     heads::Int
 end
 Flux.@layer Block
@@ -43,9 +45,11 @@ function Transformer(c::ModelConfig; seed::Int=1337)
     validate_model_config(c)
     rng = MersenneTwister(seed)
     h, v = c.hidden_size, c.vocab_size
-    blocks = [Block(Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h),
-                    Linear(rng,h,c.intermediate_size), Linear(rng,c.intermediate_size,h),
-                    c.num_attention_heads) for _ in 1:c.num_layers]
+    blocks = [Block(
+        Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h), Linear(rng,h,h),
+        Linear(rng,h,c.intermediate_size), Linear(rng,c.intermediate_size,h),
+        ones(Float32,h), ones(Float32,h), c.num_attention_heads
+    ) for _ in 1:c.num_layers]
     embedding = randn(rng, Float32, h, v) .* sqrt(1f0/h)
     output_projection = c.tie_embeddings ? nothing :
         randn(rng, Float32, v, h) .* sqrt(1f0/h)
@@ -86,7 +90,7 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
         error("Input token ID is outside the model vocabulary")
     h = m.embedding[:, Int.(ids)]
     for b in m.blocks
-        x = rmsnorm(h, ones(Float32, size(h,1)))
+        x = rmsnorm(h, b.attn_norm_scale)
         q, k, v = apply_rope(b.q(x), b.heads), apply_rope(b.k(x), b.heads), b.v(x)
         # Reference causal attention; deliberately favors clarity over speed.
         n, d = size(q,2), div(size(q,1), b.heads)
@@ -98,7 +102,7 @@ function (m::Transformer)(ids::AbstractVector{<:Integer})
             v[rows,1:t] * weights
         end for head in 0:b.heads-1]...) for t in 1:n]
         h = h .+ b.out(hcat(columns...))
-        h = h .+ b.down(gelu.(b.up(rmsnorm(h, ones(Float32,size(h,1))))))
+        h = h .+ b.down(gelu.(b.up(rmsnorm(h, b.mlp_norm_scale))))
     end
     normalized = rmsnorm(h, m.final_norm_scale)
     m.output_projection === nothing ?
@@ -109,8 +113,11 @@ end
 function parameter_count(m::Transformer)
     n = length(m.embedding) + length(m.final_norm_scale)
     m.output_projection === nothing || (n += length(m.output_projection))
-    for b in m.blocks, l in (b.q,b.k,b.v,b.out,b.up,b.down)
-        n += length(l.weight) + length(l.bias)
+    for b in m.blocks
+        n += length(b.attn_norm_scale) + length(b.mlp_norm_scale)
+        for l in (b.q,b.k,b.v,b.out,b.up,b.down)
+            n += length(l.weight) + length(l.bias)
+        end
     end
     n
 end

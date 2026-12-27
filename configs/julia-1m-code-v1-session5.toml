@@ -1,0 +1,25 @@
+[model]
+name = "Julia-1M-RoPE-v2-Code-v1"
+vocab_size = 2688
+hidden_size = 128
+num_layers = 4
+num_attention_heads = 4
+intermediate_size = 384
+target_parameters = 1000000
+tie_embeddings = true
+
+[training]
+data_path = "data/coding/code-v1/subset/train.txt"
+validation_data_path = "data/coding/code-v1/subset/validation.txt"
+validation_every_steps = 100
+validation_batches = 32
+checkpoint_dir = "checkpoints/julia-1m-code-v1-session5"
+steps = 13500
+sequence_length = 128
+micro_batch_size = 1
+gradient_accumulation_steps = 1
+learning_rate = 0.00002
+weight_decay = 0.01
+gradient_clip = 1.0
+checkpoint_every_steps = 100
+seed = 20261228

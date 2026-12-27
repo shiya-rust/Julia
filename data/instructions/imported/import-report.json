@@ -1,0 +1,26 @@
+{
+  "dataset": "jpaulpoliquit/ph-sft-ai-authored-v1",
+  "dataset_url": "https://huggingface.co/datasets/jpaulpoliquit/ph-sft-ai-authored-v1",
+  "license": "Apache-2.0",
+  "revision_requested": "main",
+  "revision_resolved": "8333699c6cc7296cc69cefc09def010851ded919",
+  "split_policy": "publisher-provided splits",
+  "minimum_judge_score": 0.85,
+  "filter": {
+    "quality_bucket": "A",
+    "contamination_verdict": "clean"
+  },
+  "counts": {
+    "train": 509,
+    "validation": 5,
+    "test": 5
+  },
+  "rejected": {
+    "quality_or_missing_fields": 4
+  },
+  "languages": {
+    "tl": 492,
+    "en": 27
+  },
+  "quality_note": "Publisher reports AI-authored examples and heuristic quality scores. Automated filtering is not equivalent to independent human review."
+}

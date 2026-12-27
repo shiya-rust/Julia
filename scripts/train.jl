@@ -1,27 +1,76 @@
 #!/usr/bin/env julia
 using JuliaAI
 
-length(ARGS) >= 1 || error("Usage: julia --project=. scripts/train.jl CONFIG.toml [--resume CHECKPOINT]")
-(length(ARGS) == 1 || (length(ARGS) == 3 && ARGS[2] == "--resume")) || error("Invalid arguments")
-config_path = ARGS[1]
-resume_path = length(ARGS) == 3 ? ARGS[3] : nothing
-cfg = load_config(config_path)
-text = load_corpus(cfg.training.data_path)
-saved = resume_path === nothing ? nothing : load_checkpoint(resume_path)
-tokenizer = saved === nothing ? train_tokenizer(text; vocab_size=cfg.model.vocab_size) : saved.tokenizer
-ids = encode(tokenizer, text; add_bos=true, add_eos=true)
-validation_ids = isfile(cfg.training.validation_data_path) ?
-    encode(tokenizer, load_corpus(cfg.training.validation_data_path); add_bos=true, add_eos=true) : nothing
-if validation_ids === nothing
-    @warn "Validation file not found; training without periodic validation" path=cfg.training.validation_data_path
+length(ARGS) in (1, 2) ||
+    error("Usage: julia --project=. scripts/train.jl CONFIG.toml [RESUME_CHECKPOINT]")
+
+cfg = load_config(ARGS[1])
+JuliaAI.require_training_memory(cfg.model, cfg.training)
+
+isfile(cfg.training.data_path) ||
+    error("Training corpus not found: $(cfg.training.data_path)")
+
+mkpath(cfg.training.checkpoint_dir)
+
+resume_path = length(ARGS) == 2 ? abspath(ARGS[2]) : nothing
+
+if isnothing(resume_path)
+    tokenizer = JuliaAI.train_tokenizer_from_file(
+        cfg.training.data_path;
+        vocab_size=cfg.model.vocab_size
+    )
+    cache_path = joinpath(cfg.training.checkpoint_dir, "train.tokens.u32")
+else
+    isfile(resume_path) ||
+        error("Resume checkpoint not found: $resume_path")
+
+    saved = JuliaAI.load_checkpoint(resume_path)
+    hasproperty(saved, :tokenizer) ||
+        error("Resume checkpoint does not contain a tokenizer")
+
+    tokenizer = saved.tokenizer
+    isnothing(tokenizer) &&
+        error("Resume checkpoint contains no tokenizer")
+
+    cache_path = joinpath(dirname(resume_path), "train.tokens.u32")
+    println("Resuming from: $resume_path")
+    println("Reusing tokenizer and token cache from original checkpoint")
 end
-model = saved === nothing ? Transformer(cfg.model; seed=cfg.training.seed) : saved.model
-println("Initialized $(cfg.model.name): $(parameter_count(model)) parameters")
-train!(model, ids, cfg.training; tokenizer, resume=saved, validation_ids)
+
+save_tokenizer(
+    joinpath(cfg.training.checkpoint_dir, "tokenizer.jls"),
+    tokenizer
+)
+
+ids = JuliaAI.load_or_build_token_cache(
+    cfg.training.data_path,
+    cache_path,
+    tokenizer
+)
+
+model = Transformer(cfg.model; seed=cfg.training.seed)
+
+println("Model: $(cfg.model.name)")
+println("Parameters: $(parameter_count(model))")
+println("Training tokens: $(length(ids))")
+println("Storage: memory-mapped UInt32")
+println(isnothing(resume_path) ?
+        "Starting base-model training..." :
+        "Continuing foundation training...")
+
+train!(
+    model,
+    ids,
+    cfg.training;
+    tokenizer,
+    resume=resume_path
+)
 
 checkpoint_path = joinpath(cfg.training.checkpoint_dir, "latest.jls")
 manifest_path = joinpath(cfg.training.checkpoint_dir, "model-manifest.toml")
+
 write_model_manifest(manifest_path, checkpoint_path)
-validate_model_manifest(manifest_path, checkpoint_path; expected_config=cfg.model)
-println("Training complete; verified checkpoint: $checkpoint_path")
-println("Inference manifest: $manifest_path")
+validate_model_manifest(manifest_path, checkpoint_path;
+                        expected_config=cfg.model)
+
+println("Training completed: $checkpoint_path")
