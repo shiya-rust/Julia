@@ -1,0 +1,5 @@
+Package {
+    name: "julia_blood"
+    version: "0.1.0"
+    entry: "julia_blood.main"
+}
