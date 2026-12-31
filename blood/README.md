@@ -1,31 +1,45 @@
 # Julia — Blood Rewrite
 
-This directory is the isolated workspace for migrating Julia AI's implementation to Blood.
+This directory is the isolated Blood implementation. The existing Julia implementation and its checkpoints remain unchanged.
 
-## Migration principles
+## Current target: Julia Blood 10M
 
-- Keep the existing Julia implementation untouched while the rewrite is developed.
-- Preserve compatibility with existing model checkpoints and tokenizer artifacts.
-- Do not delete, overwrite, or regenerate existing datasets or model weights.
-- Validate numerical correctness before replacing any existing component.
-- Benchmark CPU and GPU paths against the current implementation.
+The first Blood model is configured close to 10 million parameters:
 
-## Planned components
+| Setting | Value |
+|---|---:|
+| Vocabulary | 32,768 |
+| Hidden size | 256 |
+| Transformer layers | 2 |
+| Attention heads | 8 |
+| Feed-forward width | 1,024 |
+| Embeddings | Tied |
+| Exact parameter count | 9,967,360 |
+| Target | 10,000,000 |
 
-- `core/` — runtime and model orchestration
-- `tokenizer/` — tokenizer implementation and compatibility
-- `data/` — corpus loading, batching, and validation
-- `tensor/` — tensor operations and backend interfaces
-- `gpu/` — GPU/CUDA execution and training kernels
-- `training/` — optimizer, training loop, evaluation, and checkpointing
-- `inference/` — checkpoint loading and generation
-- `tests/` — compatibility and correctness tests
-- `benchmarks/` — CPU/GPU performance comparisons
+The count includes token embeddings, Q/K/V/output attention projections and biases, feed-forward weights and biases, and normalization scales. Tied embeddings mean there is no separate output projection matrix.
 
-## Initial milestone
+## Current implementation
 
-Build a minimal Blood prototype that can read an existing Julia checkpoint and run a small inference test. GPU training migration follows after tensor correctness and checkpoint compatibility are established.
+- `package.blood` — Blood package definition.
+- `src/config.blood` — validated 10M model configuration.
+- `src/model.blood` — parameter breakdown and architecture-size validation.
+- `src/main.blood` — prints the configured model and exact parameter count.
+- `tests/model_tests.blood` — configuration, parameter-count, and tied/untied embedding tests.
 
-## Status
+## Run and verify
 
-Workspace initialized. Components are not yet implemented.
+From the repository root:
+
+```sh
+cd blood
+blood check
+blood test
+blood run
+```
+
+## Important status
+
+This is the first architecture/configuration milestone, not yet a trained or inference-capable model. Tensor storage, forward pass, tokenizer port, optimizer/training loop, checkpoint compatibility, and GPU execution remain to be implemented and tested. Do not use this branch to replace or overwrite the existing Julia checkpoints.
+
+Blood is still pre-alpha and its compiler/API can change before 1.0. The rewrite will be validated against the installed Blood compiler before additional model functionality is added.
