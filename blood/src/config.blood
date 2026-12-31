@@ -1,0 +1,36 @@
+namespace julia_blood.config
+
+pub struct ModelConfig {
+    pub name: str
+    pub vocab_size: u64
+    pub hidden_size: u64
+    pub num_layers: u64
+    pub num_attention_heads: u64
+    pub intermediate_size: u64
+    pub tie_embeddings: bool
+    pub target_parameters: u64
+}
+
+pub fn default_config() -> ModelConfig {
+    ModelConfig {
+        name: "Julia-Blood-10M"
+        vocab_size: 32768
+        hidden_size: 256
+        num_layers: 2
+        num_attention_heads: 8
+        intermediate_size: 1024
+        tie_embeddings: true
+        target_parameters: 10000000
+    }
+}
+
+pub fn is_valid(c: ModelConfig) -> bool {
+    c.vocab_size > 0 &&
+    c.hidden_size > 0 &&
+    c.num_layers > 0 &&
+    c.num_attention_heads > 0 &&
+    c.intermediate_size > 0 &&
+    c.target_parameters > 0 &&
+    c.hidden_size % c.num_attention_heads == 0 &&
+    (c.hidden_size / c.num_attention_heads) % 2 == 0
+}
