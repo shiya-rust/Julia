@@ -1,0 +1,31 @@
+namespace julia_blood.tests
+
+test "10M model configuration is valid" {
+    assert julia_blood.config.is_valid(julia_blood.config.default_config())
+}
+
+test "10M model parameter count matches expected architecture" {
+    let config = julia_blood.config.default_config()
+    assert julia_blood.model.parameter_count(config) == 9967360
+}
+
+test "10M model stays within one percent of target size" {
+    let config = julia_blood.config.default_config()
+    assert julia_blood.model.config_is_supported(config)
+}
+
+test "untied output projection adds a vocabulary by hidden matrix" {
+    let base = julia_blood.config.default_config()
+    let untied = julia_blood.config.ModelConfig {
+        name: base.name
+        vocab_size: base.vocab_size
+        hidden_size: base.hidden_size
+        num_layers: base.num_layers
+        num_attention_heads: base.num_attention_heads
+        intermediate_size: base.intermediate_size
+        tie_embeddings: false
+        target_parameters: 20000000
+    }
+    assert julia_blood.model.parameter_count(untied) ==
+        julia_blood.model.parameter_count(base) + 32768 * 256
+}
