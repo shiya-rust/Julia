@@ -1,0 +1,47 @@
+namespace julia_blood.model
+
+pub struct ParameterBreakdown {
+    pub token_embeddings: u64
+    pub attention: u64
+    pub feed_forward: u64
+    pub normalization: u64
+    pub output_projection: u64
+    pub total: u64
+}
+
+pub fn parameter_breakdown(c: julia_blood.config.ModelConfig) -> ParameterBreakdown {
+    let h = c.hidden_size
+    let v = c.vocab_size
+    let layers = c.num_layers
+    let intermediate = c.intermediate_size
+
+    let embeddings = v * h
+    let attention_per_layer = 4 * (h * h + h)
+    let feed_forward_per_layer = 2 * h * intermediate + intermediate + h
+    let normalization_per_layer = 2 * h
+    let final_normalization = h
+    let output_projection = if c.tie_embeddings { 0 } else { v * h }
+
+    let attention = layers * attention_per_layer
+    let feed_forward = layers * feed_forward_per_layer
+    let normalization = layers * normalization_per_layer + final_normalization
+    let total = embeddings + attention + feed_forward + normalization + output_projection
+
+    ParameterBreakdown {
+        token_embeddings: embeddings
+        attention: attention
+        feed_forward: feed_forward
+        normalization: normalization
+        output_projection: output_projection
+        total: total
+    }
+}
+
+pub fn parameter_count(c: julia_blood.config.ModelConfig) -> u64 {
+    parameter_breakdown(c).total
+}
+
+pub fn config_is_supported(c: julia_blood.config.ModelConfig) -> bool {
+    julia_blood.config.is_valid(c) &&
+    parameter_count(c) <= c.target_parameters + (c.target_parameters / 100)
+}
