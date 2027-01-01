@@ -16,7 +16,7 @@ pub struct JuliaCommand {
 
 fn execute(command: JuliaCommand) -> u8
 needs { std.sys.Stdio, std.sys.Fs, blas.Blas }
-fails { std.sys.IoError, blas.Error } {
+fails { std.sys.IoError, blas.Error, std.Malformed, std.json.Bad } {
     if command.operation == "report" {
         let small = julia_blood.config.default_config()
         let large = julia_blood.config.large_config()
@@ -36,7 +36,7 @@ fails { std.sys.IoError, blas.Error } {
         } else { .None }
     } else if command.operation == "resume" {
         let saved = julia_blood.checkpoint.load_training(command.checkpoint)
-        if saved is .Some(checkpoint) { .Some(checkpoint.state) } else { .None }
+        .Some(saved.state)
     } else {
         std.sys.Stdio.write_out("Unknown operation. Use report, train, or resume.\n")?
         return 2
