@@ -39,16 +39,17 @@ if has_test_pattern '100u64|steps[[:space:]]*=[[:space:]]*100' &&
    has_test_pattern 'initial_loss|first_loss' &&
    has_test_pattern 'final_loss|last_loss' &&
    has_test_pattern 'final_loss[[:space:]]*<[[:space:]]*initial_loss|last_loss[[:space:]]*<[[:space:]]*first_loss'; then
-    if (cd "$ROOT" && ./julia.sh validate) 2>&1 | tee -a "$LOG"; then
+    if (cd "$ROOT" && ./julia.sh validate) 2>&1 | tee -a "$LOG" &&
+       ! grep -q '^FAIL:' "$LOG"; then
         pass '100-step learning test is present and validation passes'
     else
-        blocked 'learning test exists, but project validation failed'
+        blocked 'learning test exists, but project validation reported a failure'
     fi
 else
     blocked 'add and pass a 100-step tiny-model test that proves loss decreases'
     printf '%s\n' 'Running current baseline validation anyway...' | tee -a "$LOG"
-    (cd "$ROOT" && ./julia.sh validate) 2>&1 | tee -a "$LOG"
-    if [[ ${PIPESTATUS[0]} -ne 0 ]]; then
+    if ! (cd "$ROOT" && ./julia.sh validate) 2>&1 | tee -a "$LOG" ||
+       grep -q '^FAIL:' "$LOG"; then
         blocked 'current Blood validation also failed'
     fi
 fi
