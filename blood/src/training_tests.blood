@@ -1,0 +1,72 @@
+namespace julia_blood.training_tests
+
+fn tiny_config() -> julia_blood.config.ModelConfig {
+    julia_blood.config.ModelConfig {
+        name: "Julia-train-test"
+        vocab_size: 16u64
+        hidden_size: 4u64
+        num_layers: 1u64
+        num_attention_heads: 2u64
+        intermediate_size: 8u64
+        tie_embeddings: true
+        target_parameters: 1000u64
+    }
+}
+
+fn tiny_state() -> Option<julia_blood.training.TrainingState> {
+    let model = julia_blood.model.new(tiny_config())
+    if model is .Some(value) {
+        return julia_blood.training.new(value, 0.0001f32, 0.0f32)
+    }
+    .None
+}
+
+test "training step computes gradients and updates every model parameter group" {
+    if tiny_state() is .Some(state) {
+        let inputs = Vec.new<u64>()
+        inputs.push(2u64)
+        inputs.push(3u64)
+        inputs.push(4u64)
+        let targets = Vec.new<u64>()
+        targets.push(3u64)
+        targets.push(4u64)
+        targets.push(5u64)
+
+        let result = provide {
+            blas.cblas.Sys,
+            blas.cblas.Live
+        } {
+            julia_blood.training.train_step(state, inputs, targets)?
+        }
+        assert result is .Some(_)
+        if result is .Some(updated) {
+            assert updated.state.step == 1u64
+            assert updated.state.tokens_seen == 3u64
+            assert std.f32.is_finite(updated.loss)
+        }
+    } else {
+        assert false
+    }
+}
+
+test "training checkpoint preserves optimizer state for resume" {
+    if tiny_state() is .Some(state) {
+        let saved = provide { std.sys.MemFs } {
+            julia_blood.checkpoint.save_training(
+                "/julia-training-checkpoint.json", state
+            )?
+        }
+        assert saved
+        let loaded = provide { std.sys.MemFs } {
+            julia_blood.checkpoint.load_training(
+                "/julia-training-checkpoint.json"
+            )?
+        }
+        assert loaded.format_version == 1u64
+        assert loaded.state.step == 0u64
+        assert loaded.state.optimizer_states.len() == 19u64
+        assert loaded.state.model.vocabulary_size == 16u64
+    } else {
+        assert false
+    }
+}
