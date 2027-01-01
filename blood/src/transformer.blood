@@ -1,0 +1,94 @@
+namespace julia_blood.transformer
+
+// Pre-normalized transformer block with residual connections.
+pub struct TransformerBlock {
+    pub hidden_features: u64
+    pub attention: julia_blood.attention.Attention
+    pub attention_norm: julia_blood.norm.LayerNorm
+    pub feed_forward: julia_blood.feed_forward.FeedForward
+    pub feed_forward_norm: julia_blood.norm.LayerNorm
+}
+
+pub fn new(
+    hidden_features: u64,
+    move attention: julia_blood.attention.Attention,
+    move attention_norm: julia_blood.norm.LayerNorm,
+    move feed_forward: julia_blood.feed_forward.FeedForward,
+    move feed_forward_norm: julia_blood.norm.LayerNorm,
+) -> Option<TransformerBlock> {
+    if hidden_features == 0 ||
+       attention.hidden_features != hidden_features ||
+       attention_norm.features != hidden_features ||
+       feed_forward.input_features != hidden_features ||
+       feed_forward_norm.features != hidden_features {
+        return .None
+    }
+
+    .Some(TransformerBlock {
+        hidden_features: hidden_features
+        attention: attention
+        attention_norm: attention_norm
+        feed_forward: feed_forward
+        feed_forward_norm: feed_forward_norm
+    })
+}
+
+pub fn forward(
+    block: TransformerBlock,
+    input: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) ||
+       input.cols != block.hidden_features {
+        return .None
+    }
+
+    let residual_data = Vec.with_capacity<f32>(input.rows * input.cols)
+    for i in 0u64..(input.rows * input.cols) {
+        residual_data.push(input.data[i])
+    }
+    let residual = julia_blood.tensor.new(
+        input.rows, input.cols, move residual_data
+    )
+
+    let attention_result = julia_blood.attention.forward(block.attention, input)?
+    if attention_result is .Some(attended) {
+        if residual is .Some(original) {
+            let added = julia_blood.tensor.add(original, attended)
+            if added is .Some(attention_residual) {
+                let normalized = julia_blood.norm.forward(
+                    block.attention_norm, attention_residual
+                )
+                if normalized is .Some(normed) {
+                    let ff_residual_data = Vec.with_capacity<f32>(
+                        normed.rows * normed.cols
+                    )
+                    for i in 0u64..(normed.rows * normed.cols) {
+                        ff_residual_data.push(normed.data[i])
+                    }
+                    let ff_residual = julia_blood.tensor.new(
+                        normed.rows, normed.cols, move ff_residual_data
+                    )
+
+                    let ff_result = julia_blood.feed_forward.forward(
+                        block.feed_forward, normed
+                    )?
+                    if ff_result is .Some(ff_output) {
+                        if ff_residual is .Some(original_normed) {
+                            let ff_added = julia_blood.tensor.add(
+                                original_normed, ff_output
+                            )
+                            if ff_added is .Some(final_residual) {
+                                return julia_blood.norm.forward(
+                                    block.feed_forward_norm, final_residual
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    .None
+}
