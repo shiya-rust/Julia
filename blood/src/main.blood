@@ -42,7 +42,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             return 2
         }
         if state is .Some(initial_state) {
-            let dataset = julia_blood.training.load_token_dataset(command.dataset, 32768u64)
+            let dataset = julia_blood.training.load_token_dataset(command.dataset, 32768u64)?
             if dataset is .Some(tokens) {
                 let result = julia_blood.training.fit(initial_state, tokens, command.steps, command.sequence_length)?
                 if result is .Some(report) {
