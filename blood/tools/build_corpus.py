@@ -38,12 +38,11 @@ SOURCES = {
         "license": "Per-document; see license field",
         "url": "https://huggingface.co/datasets/jpaulpoliquit/ph-pretrain",
     },
-    "tagasenti": {
-        "repo": "jjjardev/tagasenti",
-        "license": "CC-BY-SA-4.0",
-        "url": "https://huggingface.co/datasets/jjjardev/tagasenti",
-    },
-}
+    "firecs": {
+        "repo": "ccosme/FiReCS",
+        "license": "CC-BY-4.0",
+        "url": "https://huggingface.co/datasets/ccosme/FiReCS",
+    },}
 
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 TAGALOG_MARKERS = re.compile(
@@ -127,8 +126,6 @@ def main() -> int:
     parser.add_argument("--filipino", type=int, default=10000, help="Maximum Filipino training records")
     parser.add_argument("--taglish", type=int, default=10000, help="Maximum Taglish training records")
     parser.add_argument("--validation-percent", type=int, default=5)
-    parser.add_argument("--include-tagasenti", action="store_true",
-                        help="Include Tagalog/Taglish examples from the CC-BY-SA sentiment corpus")
     args = parser.parse_args()
     if not 1 <= args.validation_percent <= 20:
         parser.error("--validation-percent must be 1..20")
