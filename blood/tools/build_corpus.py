@@ -192,7 +192,7 @@ def main() -> int:
             lang = "taglish" if bucket == "taglish" else "fil"
             if counts[("train", lang)] >= args.max_records_per_language:
                 continue
-            if row.get("language") != "tl":
+            if (row.get("language") or row.get("detected_lang")) != "tl":
                 continue
             if row.get("quality_bucket") not in {"A", "B"}:
                 continue
