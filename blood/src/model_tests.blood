@@ -6,7 +6,7 @@ test "10M model configuration is valid" {
 
 test "10M model parameter count matches expected architecture" {
     let config = julia_blood.config.default_config()
-    assert julia_blood.model.parameter_count(config) == 9967360
+    assert julia_blood.model.parameter_count(config) == 9968640
 }
 
 test "10M model stays within one percent of target size" {
@@ -36,10 +36,57 @@ test "300M model configuration is valid" {
 
 test "300M model parameter count matches expected architecture" {
     let config = julia_blood.config.large_config()
-    assert julia_blood.model.parameter_count(config) == 298033152
+    assert julia_blood.model.parameter_count(config) == 298077184
 }
 
 test "300M model stays within one percent of target size" {
     let config = julia_blood.config.large_config()
     assert julia_blood.model.config_is_supported(config)
+}
+
+fn tiny_config() -> julia_blood.config.ModelConfig {
+    julia_blood.config.ModelConfig {
+        name: "Julia-test"
+        vocab_size: 16u64
+        hidden_size: 4u64
+        num_layers: 1u64
+        num_attention_heads: 2u64
+        intermediate_size: 8u64
+        tie_embeddings: true
+        target_parameters: 1000u64
+    }
+}
+
+test "tiny transformer model initializes and returns vocabulary logits" {
+    let config = tiny_config()
+    assert julia_blood.model.config_is_supported(config)
+
+    if julia_blood.model.new(config) is .Some(model) {
+        let ids = Vec.new<u64>()
+        ids.push(2u64)
+        ids.push(3u64)
+        ids.push(4u64)
+
+        let logits = provide {
+            blas.cblas.Sys,
+            blas.cblas.Live
+        } {
+            julia_blood.model.forward(model, ids)?
+        }
+
+        assert logits is .Some(_)
+        if logits is .Some(output) {
+            assert output.rows == 3u64
+            assert output.cols == 16u64
+            assert julia_blood.tensor.is_valid(output)
+        }
+    } else {
+        assert false
+    }
+}
+
+test "parameter count includes all normalization scale and bias values" {
+    let breakdown = julia_blood.model.parameter_breakdown(tiny_config())
+    assert breakdown.normalization == 24u64
+    assert breakdown.total == 244u64
 }
