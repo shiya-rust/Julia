@@ -158,13 +158,13 @@ pub fn new(c: julia_blood.config.ModelConfig) -> Option<TransformerModel> {
                 if attention is .Some(a) {
                     if attention_norm is .Some(an) {
                         if feed_forward is .Some(f) {
-                            if feed_forward_norm is .Some(fn) {
+                            if feed_forward_norm is .Some(ff_norm) {
                                 let block = julia_blood.transformer.new(
                                     c.hidden_size,
                                     move a,
                                     move an,
                                     move f,
-                                    move fn
+                                    move ff_norm
                                 )
                                 if block is .Some(b) {
                                     blocks.push(move b)
