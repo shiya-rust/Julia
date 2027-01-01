@@ -25,17 +25,20 @@ The count includes token embeddings, Q/K/V/output attention projections and bias
 - `src/embedding.blood`, `norm.blood` — token embeddings and layer normalization.
 - `src/attention.blood`, `feed_forward.blood`, `transformer.blood` — causal attention, ReLU feed-forward, and residual transformer blocks.
 - `src/model.blood` — deterministic initialization, tied-embedding model assembly, and vocabulary-logit forward pass.
-- `src/autograd.blood` — dense-layer backward gradients only; full transformer backward propagation is not implemented.
-- `src/loss.blood`, `optimizer.blood` — cross-entropy and single-tensor AdamW update.
+- `src/autograd.blood` — backward gradients for dense layers, layer normalization, causal attention, feed-forward blocks, transformer residual blocks, and tied-embedding model.
+- `src/loss.blood`, `optimizer.blood` — stable cross-entropy, AdamW updates, bias correction, decoupled weight decay, and non-finite input rejection.
 - `src/tokenizer.blood`, `dataset.blood` — byte tokenizer and next-token batch extraction.
-- `src/checkpoint.blood` — versioned JSON model checkpoint save/load.
-- `src/model_tests.blood` — config, parameter-count, tiny forward-pass, and checkpoint round-trip tests.
+- `src/checkpoint.blood` — versioned model checkpoints and full training-state checkpoints including AdamW moments.
+- `src/training.blood` — end-to-end training steps, per-tensor gradient clipping, cosine learning-rate decay, corpus loading, and sequential next-token fitting.
+- `src/model_tests.blood`, `src/training_tests.blood` — architecture, forward, checkpoint, and training-step tests.
 
 ## Training readiness
 
-**Not training-ready yet.** The remaining critical work is end-to-end gradient propagation through embeddings, attention, feed-forward blocks and normalization; applying AdamW to every trainable tensor; corpus loading and validation; and a tested training/resume loop that demonstrates falling loss. The byte tokenizer currently emits only 258 IDs while the 10M model reserves 32,768 vocabulary entries, so a learned subword tokenizer is also still needed for full vocabulary use.
+The end-to-end training path has now been implemented: model forward pass, cross-entropy gradients, backward propagation through the transformer, AdamW updates for model parameters, sequential next-token fitting, and checkpoint serialization of optimizer state.
 
-Do not start a 10M training run until these items compile and pass numerical tests. The current checkpoint code is model serialization, not a training-resume checkpoint with optimizer state.
+**It is not yet verified on the EC2 compiler/runtime.** The new model and training tests must execute successfully before a real training run. The training loop currently uses batch size 1 and sequential windows; it does not yet provide shuffled/multi-example batching or a learned subword tokenizer. The byte tokenizer emits 258 possible IDs while the model reserves 32,768 vocabulary entries, so most embedding rows are initially unused.
+
+Do not launch the 10M training run until `blood check` and the full test suite pass, and the tiny training test confirms finite loss and parameter updates.
 
 ## Run and verify
 
