@@ -86,14 +86,14 @@ scaffold() {
     fi
     {
       printf '%s\n' "# $title" ""
-      printf '%s\n' "**Target source:** `src/$name.blood`  " "**Dependencies:** $deps" ""
+      printf '%s\n' '**Target source:** `src/'"$name"`.blood`  ' "**Dependencies:** $deps" ""
       printf '%s\n' "## Required behavior" "" "$criteria" ""
       printf '%s\n' "## Implementation rules" ""
       printf '%s\n' '- Read the current public signatures of dependency modules before coding.'
       printf '%s\n' '- Preserve existing source files; do not replace a working module wholesale.'
       printf '%s\n' '- Keep tensor dimensions explicit and reject invalid shapes.'
       printf '%s\n' '- Return `Option` or the module declared error type for invalid inputs; do not silently continue.'
-      printf '%s\n' "- Add focused tests in `src/${name}_tests.blood`."
+      printf '%s\n' '- Add focused tests in `src/'"${name}"'_tests.blood`.'
       printf '%s\n' '- Test boundary cases, shape errors, numerical stability, and deterministic behavior where applicable.'
       printf '%s\n' '- Do not claim training readiness from signature-map success alone.' ""
       printf '%s\n' "## Completion gate" "" '1. Implement the source module.' '2. Add and run its focused tests.' '3. Run `./julia.sh validate`.' '4. Review numerical correctness and resource use before moving to the next stage.' ""
