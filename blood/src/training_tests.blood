@@ -21,7 +21,7 @@ fn tiny_state() -> Option<julia_blood.training.TrainingState> {
     .None
 }
 
-test "training step computes gradients and updates every model parameter group" {
+test "training step changes parameters and advances every optimizer state" {
     if tiny_state() is .Some(state) {
         let inputs = Vec.new<u64>()
         inputs.push(2u64)
