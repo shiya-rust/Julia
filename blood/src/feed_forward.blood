@@ -1,6 +1,7 @@
 namespace julia_blood.feed_forward
 
 // Two-layer position-wise feed-forward network with ReLU activation.
+@derive(std.Json)
 pub struct FeedForward {
     pub input_features: u64
     pub intermediate_features: u64
