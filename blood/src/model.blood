@@ -10,6 +10,14 @@ pub struct ParameterBreakdown {
     pub total: u64
 }
 
+pub struct TransformerModel {
+    pub vocabulary_size: u64
+    pub hidden_size: u64
+    pub embedding: julia_blood.embedding.Embedding
+    pub blocks: Vec<julia_blood.transformer.TransformerBlock>
+    pub final_norm: julia_blood.norm.LayerNorm
+}
+
 pub fn parameter_breakdown(c: julia_blood.config.ModelConfig) -> ParameterBreakdown {
     let h = c.hidden_size
     let v = c.vocab_size
@@ -45,4 +53,182 @@ pub fn parameter_count(c: julia_blood.config.ModelConfig) -> u64 {
 pub fn config_is_supported(c: julia_blood.config.ModelConfig) -> bool {
     julia_blood.config.is_valid(c) &&
     parameter_count(c) <= c.target_parameters + (c.target_parameters / 100)
+}
+
+priv fn initialized_tensor(rows: u64, cols: u64, seed: u64) -> Option<julia_blood.tensor.Tensor> {
+    if rows == 0 || cols == 0 || rows > std.u64.MAX / cols {
+        return .None
+    }
+    let count = rows * cols
+    let data = Vec.with_capacity<f32>(count)
+    let state = seed % 65521u64
+    for i in 0u64..count {
+        state = (state * 25173u64 + 13849u64) % 65521u64
+        data.push((state.to_f32() / 65521.0f32 - 0.5f32) * 0.02f32)
+    }
+    julia_blood.tensor.new(rows, cols, move data)
+}
+
+priv fn zero_tensor(rows: u64, cols: u64) -> Option<julia_blood.tensor.Tensor> {
+    julia_blood.tensor.zeros(rows, cols)
+}
+
+priv fn norm_layer(features: u64) -> Option<julia_blood.norm.LayerNorm> {
+    let gamma_data = Vec.filled<f32>(features, 1.0f32)
+    let beta_data = Vec.filled<f32>(features, 0.0f32)
+    let gamma = julia_blood.tensor.new(1u64, features, move gamma_data)
+    let beta = julia_blood.tensor.new(1u64, features, move beta_data)
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            return julia_blood.norm.new(features, move g, move b, 0.00001f32)
+        }
+    }
+    .None
+}
+
+priv fn linear_layer(input: u64, output: u64, seed: u64) -> Option<julia_blood.linear.Linear> {
+    let weights = initialized_tensor(input, output, seed)
+    let bias = zero_tensor(1u64, output)
+    if weights is .Some(w) {
+        if bias is .Some(b) {
+            return julia_blood.linear.new(input, output, move w, move b)
+        }
+    }
+    .None
+}
+
+priv fn attention_layer(hidden: u64, heads: u64, seed: u64) -> Option<julia_blood.attention.Attention> {
+    let query = linear_layer(hidden, hidden, seed + 11u64)
+    let key = linear_layer(hidden, hidden, seed + 23u64)
+    let value = linear_layer(hidden, hidden, seed + 37u64)
+    let output = linear_layer(hidden, hidden, seed + 53u64)
+    if query is .Some(q) {
+        if key is .Some(k) {
+            if value is .Some(v) {
+                if output is .Some(o) {
+                    return julia_blood.attention.new(
+                        hidden, heads, move q, move k, move v, move o
+                    )
+                }
+            }
+        }
+    }
+    .None
+}
+
+priv fn feed_forward_layer(hidden: u64, intermediate: u64, seed: u64) -> Option<julia_blood.feed_forward.FeedForward> {
+    let first = linear_layer(hidden, intermediate, seed + 71u64)
+    let second = linear_layer(intermediate, hidden, seed + 97u64)
+    if first is .Some(a) {
+        if second is .Some(b) {
+            return julia_blood.feed_forward.new(
+                hidden, intermediate, move a, move b
+            )
+        }
+    }
+    .None
+}
+
+pub fn new(c: julia_blood.config.ModelConfig) -> Option<TransformerModel> {
+    if !config_is_supported(c) {
+        return .None
+    }
+
+    let embedding_weights = initialized_tensor(c.vocab_size, c.hidden_size, 101u64)
+    if embedding_weights is .Some(embedding_tensor) {
+        let embedding = julia_blood.embedding.new(
+            c.vocab_size, c.hidden_size, move embedding_tensor
+        )
+        if embedding is .Some(token_embedding) {
+            let blocks = Vec.with_capacity<julia_blood.transformer.TransformerBlock>(
+                c.num_layers
+            )
+            for index in 0u64..c.num_layers {
+                let seed = 1009u64 + index * 10007u64
+                let attention = attention_layer(
+                    c.hidden_size, c.num_attention_heads, seed
+                )
+                let attention_norm = norm_layer(c.hidden_size)
+                let feed_forward = feed_forward_layer(
+                    c.hidden_size, c.intermediate_size, seed + 131u64
+                )
+                let feed_forward_norm = norm_layer(c.hidden_size)
+
+                if attention is .Some(a) {
+                    if attention_norm is .Some(an) {
+                        if feed_forward is .Some(f) {
+                            if feed_forward_norm is .Some(fn) {
+                                let block = julia_blood.transformer.new(
+                                    c.hidden_size,
+                                    move a,
+                                    move an,
+                                    move f,
+                                    move fn
+                                )
+                                if block is .Some(b) {
+                                    blocks.push(move b)
+                                } else {
+                                    return .None
+                                }
+                            } else {
+                                return .None
+                            }
+                        } else {
+                            return .None
+                        }
+                    } else {
+                        return .None
+                    }
+                } else {
+                    return .None
+                }
+            }
+
+            let final_norm = norm_layer(c.hidden_size)
+            if final_norm is .Some(norm) {
+                return .Some(TransformerModel {
+                    vocabulary_size: c.vocab_size
+                    hidden_size: c.hidden_size
+                    embedding: token_embedding
+                    blocks: blocks
+                    final_norm: norm
+                })
+            }
+        }
+    }
+    .None
+}
+
+pub fn forward(
+    model: TransformerModel,
+    token_ids: Vec<u64>,
+) -> Option<julia_blood.tensor.Tensor>
+needs { blas.Blas }
+fails { blas.Error } {
+    if token_ids.is_empty() {
+        return .None
+    }
+    let embedded = julia_blood.embedding.forward(model.embedding, token_ids)
+    if embedded is .Some(initial) {
+        let hidden = initial
+        for index in 0u64..model.blocks.len() {
+            let next = julia_blood.transformer.forward(model.blocks[index], hidden)?
+            if next is .Some(value) {
+                hidden = value
+            } else {
+                return .None
+            }
+        }
+
+        let normalized = julia_blood.norm.forward(model.final_norm, hidden)
+        if normalized is .Some(final_hidden) {
+            let output_weights = julia_blood.tensor.transpose(
+                model.embedding.weights
+            )
+            if output_weights is .Some(weights) {
+                return julia_blood.tensor.matmul(final_hidden, weights)?
+            }
+        }
+    }
+    .None
 }
