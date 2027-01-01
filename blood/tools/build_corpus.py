@@ -201,20 +201,18 @@ def main() -> int:
     except Exception as exc:
         errors.append(f"PH Pretrain: {type(exc).__name__}: {exc}")
 
-    # Taglish is supplemental language exposure from a small sentiment corpus,
-    # not a general-purpose dialogue source. User must opt in because it is BY-SA.
-    if args.include_tagasenti:
-        try:
-            for row in iter_rows(SOURCES["tagasenti"]["repo"]):
-                if totals[("train", "taglish")] >= targets["taglish"]:
-                    break
-                sentence = row.get("sentence")
-                if not isinstance(sentence, str) or not looks_taglish(sentence):
-                    continue
-                add("taglish", sentence, "jjjardev/tagasenti", "CC-BY-SA-4.0",
-                    SOURCES["tagasenti"]["url"], str(row.get("label", "")))
-        except Exception as exc:
-            errors.append(f"TagaSenti: {type(exc).__name__}: {exc}")
+    # FiReCS supplies a small CC-BY-4.0 Taglish review sample, not general dialogue.
+    try:
+        for row in iter_rows(SOURCES["firecs"]["repo"]):
+            if totals[("train", "taglish")] >= targets["taglish"]:
+                break
+            review = row.get("review")
+            if not isinstance(review, str) or not looks_taglish(review):
+                continue
+            add("taglish", review, "ccosme/FiReCS", "CC-BY-4.0",
+                SOURCES["firecs"]["url"], str(row.get("label", "")))
+    except Exception as exc:
+        errors.append(f"FiReCS: {type(exc).__name__}: {exc}")
 
     for sink in sinks.values():
         sink.close()
