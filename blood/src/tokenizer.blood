@@ -1,0 +1,41 @@
+namespace julia_blood.tokenizer
+
+pub const BYTE_VOCABULARY_SIZE: u64 = 258u64
+pub const BOS_TOKEN: u64 = 0u64
+pub const EOS_TOKEN: u64 = 1u64
+
+// UTF-8 byte tokenizer. IDs 2..257 represent byte values 0..255.
+pub fn encode_bytes(bytes: Vec<u8>, add_boundaries: bool) -> Vec<u64> {
+    let extra = if add_boundaries { 2u64 } else { 0u64 }
+    let tokens = Vec.with_capacity<u64>(bytes.len() + extra)
+    if add_boundaries {
+        tokens.push(BOS_TOKEN)
+    }
+    for i in 0u64..bytes.len() {
+        if bytes.get_cloned(i) is .Some(byte) {
+            tokens.push(byte.to_u64() + 2u64)
+        }
+    }
+    if add_boundaries {
+        tokens.push(EOS_TOKEN)
+    }
+    tokens
+}
+
+pub fn decode_bytes(tokens: Vec<u64>) -> Option<Vec<u8>> {
+    let bytes = Vec.with_capacity<u8>(tokens.len())
+    for i in 0u64..tokens.len() {
+        if tokens.get_cloned(i) is .Some(token) {
+            if token == BOS_TOKEN || token == EOS_TOKEN {
+                continue
+            }
+            if token < 2u64 || token >= BYTE_VOCABULARY_SIZE {
+                return .None
+            }
+            bytes.push((token - 2u64).to_u8())
+        } else {
+            return .None
+        }
+    }
+    .Some(bytes)
+}
