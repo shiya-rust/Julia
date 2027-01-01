@@ -1,0 +1,134 @@
+namespace julia_blood.attention
+
+// Causal multi-head self-attention for a single sequence.
+// All inputs and projections use [sequence, hidden_features] row-major tensors.
+pub struct Attention {
+    pub hidden_features: u64
+    pub heads: u64
+    pub head_features: u64
+    pub query: julia_blood.linear.Linear
+    pub key: julia_blood.linear.Linear
+    pub value: julia_blood.linear.Linear
+    pub output: julia_blood.linear.Linear
+}
+
+pub fn new(
+    hidden_features: u64,
+    heads: u64,
+    query: julia_blood.linear.Linear,
+    key: julia_blood.linear.Linear,
+    value: julia_blood.linear.Linear,
+    output: julia_blood.linear.Linear,
+) -> Option<Attention> {
+    if hidden_features == 0 || heads == 0 || hidden_features % heads != 0 {
+        return .None
+    }
+
+    if query.input_features != hidden_features ||
+       query.output_features != hidden_features ||
+       key.input_features != hidden_features ||
+       key.output_features != hidden_features ||
+       value.input_features != hidden_features ||
+       value.output_features != hidden_features ||
+       output.input_features != hidden_features ||
+       output.output_features != hidden_features {
+        return .None
+    }
+
+    .Some(Attention {
+        hidden_features: hidden_features
+        heads: heads
+        head_features: hidden_features / heads
+        query: query
+        key: key
+        value: value
+        output: output
+    })
+}
+
+pub fn forward(
+    layer: Attention,
+    input: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) ||
+       input.cols != layer.hidden_features ||
+       input.rows == 0 {
+        return .None
+    }
+
+    let q_result = julia_blood.linear.forward(layer.query, input)?
+    let k_result = julia_blood.linear.forward(layer.key, input)?
+    let v_result = julia_blood.linear.forward(layer.value, input)?
+
+    if q_result is .Some(q) {
+        if k_result is .Some(k) {
+            if v_result is .Some(v) {
+                let sequence = input.rows
+                let hidden = layer.hidden_features
+                let head_dim = layer.head_features
+                let scale = 1.0f32 / std.f32.sqrt(head_dim.to_f32())
+                let combined = Vec.with_capacity<f32>(sequence * hidden)
+
+                for token in 0u64..sequence {
+                    for head in 0u64..layer.heads {
+                        let scores = Vec.with_capacity<f32>(token + 1u64)
+                        let max_score = -3.402823466e+38f32
+
+                        for previous in 0u64..(token + 1u64) {
+                            let dot = 0.0f32
+                            for feature in 0u64..head_dim {
+                                let column = head * head_dim + feature
+                                dot = dot +
+                                    q.data[token * hidden + column] *
+                                    k.data[previous * hidden + column]
+                            }
+                            let score = dot * scale
+                            scores.push(score)
+                            max_score = std.f32.max(max_score, score)
+                        }
+
+                        let probabilities = Vec.with_capacity<f32>(token + 1u64)
+                        let denominator = 0.0f32
+
+                        for position in 0u64..scores.len() {
+                            let weight = std.f32.exp(scores[position] - max_score)
+                            probabilities.push(weight)
+                            denominator = denominator + weight
+                        }
+
+                        if denominator <= 0.0f32 || !std.f32.is_finite(denominator) {
+                            return .None
+                        }
+
+                        for feature in 0u64..head_dim {
+                            let column = head * head_dim + feature
+                            let weighted_sum = 0.0f32
+
+                            for previous in 0u64..(token + 1u64) {
+                                weighted_sum = weighted_sum +
+                                    (probabilities[previous] / denominator) *
+                                    v.data[previous * hidden + column]
+                            }
+
+                            combined.push(weighted_sum)
+                        }
+                    }
+                }
+
+                let context = julia_blood.tensor.new(
+                    sequence,
+                    hidden,
+                    move combined
+                )
+
+                if context is .Some(context_tensor) {
+                    return julia_blood.linear.forward(layer.output, context_tensor)?
+                }
+            }
+        }
+    }
+
+    .None
+}
