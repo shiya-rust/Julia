@@ -36,7 +36,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             } else { Option<julia_blood.training.TrainingState>.None }
         } else if command.operation == "resume" {
             let saved = julia_blood.checkpoint.load_training(command.checkpoint)?
-            .Some(saved.state)
+            Option<julia_blood.training.TrainingState>.Some(saved.state)
         } else {
             std.sys.Stdio.write_out("Unknown operation. Use report, train, or resume.\n")?
             return 2
