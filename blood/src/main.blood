@@ -62,7 +62,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
         1
     } catch {
         std.sys.IoError { .. } => 1,
-        blas.Error { .. } => 1,
+        blas.Error.InvalidStride { .. } | blas.Error.InvalidLeadingDim { .. } | blas.Error.BufferTooSmall { .. } | blas.Error.DimensionOverflow => 1,
         std.Malformed { .. } => 1,
         std.json.Bad { .. } => 1,
     }
