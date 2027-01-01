@@ -15,10 +15,10 @@ pub struct Attention {
 pub fn new(
     hidden_features: u64,
     heads: u64,
-    query: julia_blood.linear.Linear,
-    key: julia_blood.linear.Linear,
-    value: julia_blood.linear.Linear,
-    output: julia_blood.linear.Linear,
+    move query: julia_blood.linear.Linear,
+    move key: julia_blood.linear.Linear,
+    move value: julia_blood.linear.Linear,
+    move output: julia_blood.linear.Linear,
 ) -> Option<Attention> {
     if hidden_features == 0 || heads == 0 || hidden_features % heads != 0 {
         return .None
