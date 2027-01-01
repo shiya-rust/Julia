@@ -1,5 +1,6 @@
 namespace julia_blood.tensor
 
+@derive(std.Json)
 pub struct Tensor {
     pub rows: u64
     pub cols: u64
