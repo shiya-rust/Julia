@@ -16,7 +16,7 @@ pub struct TrainingStepResult {
 }
 
 priv fn register_optimizer(
-    mut states: Map<u64, julia_blood.optimizer.AdamW>,
+    mut states: Map<str, julia_blood.optimizer.AdamW>,
     index: u64,
     parameters: julia_blood.tensor.Tensor,
     learning_rate: f32,
@@ -33,7 +33,7 @@ priv fn register_optimizer(
 }
 
 priv fn apply_optimizer(
-    mut states: Map<u64, julia_blood.optimizer.AdamW>,
+    mut states: Map<str, julia_blood.optimizer.AdamW>,
     index: u64,
     parameters: julia_blood.tensor.Tensor,
     gradients: julia_blood.tensor.Tensor,
@@ -55,7 +55,7 @@ priv fn apply_optimizer(
             optimizer_state, parameters, clipped
         )
         if result is .Some(updated) {
-            states.insert(index, updated.optimizer)
+            states.insert(std.text.show(index), updated.optimizer)
             return .Some(updated.parameters)
         }
     }
