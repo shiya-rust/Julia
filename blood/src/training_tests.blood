@@ -21,26 +21,31 @@ fn tiny_state() -> Option<julia_blood.training.TrainingState> {
     .None
 }
 
-test "training step changes parameters and advances every optimizer state" {
+fn tiny_batch() -> (Vec<u64>, Vec<u64>) {
+    let inputs = Vec.new<u64>()
+    inputs.push(2u64)
+    inputs.push(3u64)
+    inputs.push(4u64)
+    let targets = Vec.new<u64>()
+    targets.push(3u64)
+    targets.push(4u64)
+    targets.push(5u64)
+    (inputs, targets)
+}
+
+test "training steps change parameters and advance every optimizer state" {
     if tiny_state() is .Some(state) {
-        let inputs = Vec.new<u64>()
-        inputs.push(2u64)
-        inputs.push(3u64)
-        inputs.push(4u64)
-        let targets = Vec.new<u64>()
-        targets.push(3u64)
-        targets.push(4u64)
-        targets.push(5u64)
+        let (inputs, targets) = tiny_batch()
         let before_weights = state.model.embedding.weights.clone()
 
-        let result = provide {
+        let first = provide {
             blas.cblas.Sys,
             blas.cblas.Live
         } {
-            julia_blood.training.train_step(state, inputs, targets)?
+            julia_blood.training.train_step(state, inputs.clone(), targets.clone())?
         }
-        assert result is .Some(_)
-        if result is .Some(updated) {
+        assert first is .Some(_)
+        if first is .Some(updated) {
             assert updated.state.step == 1u64
             assert updated.state.tokens_seen == 3u64
             assert std.f32.is_finite(updated.loss)
@@ -53,13 +58,26 @@ test "training step changes parameters and advances every optimizer state" {
             }
             assert changed
 
-            assert updated.state.optimizer_states.len() == 19u64
-            let optimizer_states = updated.state.optimizer_states.clone()
-            for i in 0u64..19u64 {
-                let current = optimizer_states.remove(std.text.show(i))
-                assert current is .Some(_)
-                if current is .Some(value) {
-                    assert value.step == 1u64
+            let second = provide {
+                blas.cblas.Sys,
+                blas.cblas.Live
+            } {
+                julia_blood.training.train_step(updated.state, inputs, targets)?
+            }
+            assert second is .Some(_)
+            if second is .Some(twice_updated) {
+                assert twice_updated.state.step == 2u64
+                assert twice_updated.state.tokens_seen == 6u64
+                assert std.f32.is_finite(twice_updated.loss)
+                assert twice_updated.state.optimizer_states.len() == 19u64
+
+                let optimizer_states = twice_updated.state.optimizer_states.clone()
+                for i in 0u64..19u64 {
+                    let current = optimizer_states.remove(std.text.show(i))
+                    assert current is .Some(_)
+                    if current is .Some(value) {
+                        assert value.step == 2u64
+                    }
                 }
             }
         }
@@ -68,21 +86,39 @@ test "training step changes parameters and advances every optimizer state" {
     }
 }
 
-test "training checkpoint preserves optimizer state for resume" {
+test "training checkpoint preserves updated optimizer state for resume" {
     if tiny_state() is .Some(state) {
-        let loaded = provide { std.sys.MemFs } {
-            let saved = julia_blood.checkpoint.save_training(
-                "/julia-training-checkpoint.json", state
-            )?
-            assert saved
-            julia_blood.checkpoint.load_training(
-                "/julia-training-checkpoint.json"
-            )?
+        let (inputs, targets) = tiny_batch()
+        let updated = provide {
+            blas.cblas.Sys,
+            blas.cblas.Live
+        } {
+            julia_blood.training.train_step(state, inputs, targets)?
         }
-        assert loaded.format_version == 1u64
-        assert loaded.state.step == 0u64
-        assert loaded.state.optimizer_states.len() == 19u64
-        assert loaded.state.model.vocabulary_size == 16u64
+        assert updated is .Some(_)
+        if updated is .Some(result) {
+            let loaded = provide { std.sys.MemFs } {
+                let saved = julia_blood.checkpoint.save_training(
+                    "/julia-training-checkpoint.json", result.state
+                )?
+                assert saved
+                julia_blood.checkpoint.load_training(
+                    "/julia-training-checkpoint.json"
+                )?
+            }
+            assert loaded.format_version == 1u64
+            assert loaded.state.step == 1u64
+            assert loaded.state.optimizer_states.len() == 19u64
+            assert loaded.state.model.vocabulary_size == 16u64
+            let optimizer_states = loaded.state.optimizer_states.clone()
+            for i in 0u64..19u64 {
+                let current = optimizer_states.remove(std.text.show(i))
+                assert current is .Some(_)
+                if current is .Some(value) {
+                    assert value.step == 1u64
+                }
+            }
+        }
     } else {
         assert false
     }
