@@ -22,7 +22,6 @@ def main() -> int:
     parser.add_argument("corpus", nargs="+", type=Path, help="UTF-8 text corpus files")
     parser.add_argument("--output", type=Path, default=Path("data/julia-tokenizer"))
     parser.add_argument("--vocab-size", type=int, default=32768)
-    parser.add_argument("--max-bytes", type=int, default=0, help="optional per-file byte limit (0 = all)")
     args = parser.parse_args()
 
     for path in args.corpus:
