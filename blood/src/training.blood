@@ -117,7 +117,7 @@ pub fn new(
     }
 
     .Some(TrainingState {
-        model: model
+        model: model.clone()
         optimizer_states: states
         step: 0u64
         tokens_seen: 0u64
@@ -284,7 +284,7 @@ fails { blas.Error } {
         )
         if batch is .Some(training_batch) {
             let result = train_step(
-                state,
+                mut state,
                 training_batch.inputs,
                 training_batch.targets
             )?
