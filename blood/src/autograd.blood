@@ -1,0 +1,73 @@
+namespace julia_blood.autograd
+
+// Explicit gradients for a dense linear layer: dX, dW and dBias.
+pub struct LinearGradients {
+    pub input: julia_blood.tensor.Tensor
+    pub weights: julia_blood.tensor.Tensor
+    pub bias: julia_blood.tensor.Tensor
+}
+
+pub fn linear_backward(
+    layer: julia_blood.linear.Linear,
+    input: julia_blood.tensor.Tensor,
+    output_gradient: julia_blood.tensor.Tensor,
+) -> Option<LinearGradients> {
+    if !julia_blood.tensor.is_valid(input) ||
+       !julia_blood.tensor.is_valid(output_gradient) ||
+       input.cols != layer.input_features ||
+       output_gradient.rows != input.rows ||
+       output_gradient.cols != layer.output_features {
+        return .None
+    }
+
+    let input_gradient = Vec.filled<f32>(
+        input.rows * layer.input_features, 0.0f32
+    )
+    let weight_gradient = Vec.filled<f32>(
+        layer.input_features * layer.output_features, 0.0f32
+    )
+    let bias_gradient = Vec.filled<f32>(layer.output_features, 0.0f32)
+
+    for row in 0u64..input.rows {
+        for out_col in 0u64..layer.output_features {
+            let gradient = output_gradient.data[
+                row * layer.output_features + out_col
+            ]
+            bias_gradient[out_col] = bias_gradient[out_col] + gradient
+
+            for in_col in 0u64..layer.input_features {
+                input_gradient[row * layer.input_features + in_col] =
+                    input_gradient[row * layer.input_features + in_col] +
+                    gradient * layer.weights.data[
+                        in_col * layer.output_features + out_col
+                    ]
+                weight_gradient[in_col * layer.output_features + out_col] =
+                    weight_gradient[in_col * layer.output_features + out_col] +
+                    input.data[row * layer.input_features + in_col] * gradient
+            }
+        }
+    }
+
+    let dx = julia_blood.tensor.new(
+        input.rows, layer.input_features, move input_gradient
+    )
+    let dw = julia_blood.tensor.new(
+        layer.input_features, layer.output_features, move weight_gradient
+    )
+    let db = julia_blood.tensor.new(
+        1u64, layer.output_features, move bias_gradient
+    )
+
+    if dx is .Some(input_grad) {
+        if dw is .Some(weight_grad) {
+            if db is .Some(bias_grad) {
+                return .Some(LinearGradients {
+                    input: input_grad
+                    weights: weight_grad
+                    bias: bias_grad
+                })
+            }
+        }
+    }
+    .None
+}
