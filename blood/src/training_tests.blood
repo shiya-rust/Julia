@@ -301,3 +301,31 @@ test "training checkpoint resume matches uninterrupted training" {
         assert false
     }
 }
+
+
+test "prepared token dataset reads little endian IDs" {
+    provide { std.sys.MemFs } {
+        let bytes = Vec.new<u8>()
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(5u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(9u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        bytes.push(0u8)
+        std.sys.Fs.write("/prepared.tokens", bytes)?
+        let dataset = julia_blood.training.load_token_dataset("/prepared.tokens", 16u64)
+        assert dataset is .Some(_)
+        if dataset is .Some(value) {
+            assert value.tokens.len() == 3u64
+            assert value.tokens[0] == 0u64
+            assert value.tokens[1] == 5u64
+            assert value.tokens[2] == 9u64
+        }
+    }
+}
