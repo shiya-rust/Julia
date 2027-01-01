@@ -1,5 +1,6 @@
 namespace julia_blood.linear
 
+@derive(std.Json)
 pub struct Linear {
     pub input_features: u64
     pub output_features: u64
