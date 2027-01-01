@@ -125,25 +125,25 @@ test "causal attention prevents future tokens changing earlier outputs" {
 }
 
 test "attention rejects hidden dimensions not divisible by head count" {
-    let weights = Vec.filled<f32>(4u64, 1.0f32)
-    let bias = Vec.filled<f32>(2u64, 0.0f32)
-    let w = julia_blood.tensor.new(2u64, 2u64, move weights)
-    let b = julia_blood.tensor.new(1u64, 2u64, move bias)
+    let q = identity_linear()
+    let k = identity_linear()
+    let v = identity_linear()
+    let o = identity_linear()
 
-    if w is .Some(weight_tensor) {
-        if b is .Some(bias_tensor) {
-            if julia_blood.linear.new(
-                2u64, 2u64, weight_tensor, bias_tensor
-            ) is .Some(projection) {
-                let result = julia_blood.attention.new(
-                    2u64,
-                    3u64,
-                    projection,
-                    projection,
-                    projection,
-                    projection
-                )
-                assert result is .None
+    if q is .Some(query) {
+        if k is .Some(key) {
+            if v is .Some(value) {
+                if o is .Some(output) {
+                    let result = julia_blood.attention.new(
+                        2u64,
+                        3u64,
+                        query,
+                        key,
+                        value,
+                        output
+                    )
+                    assert result is .None
+                }
             }
         }
     }
