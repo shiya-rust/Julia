@@ -154,7 +154,7 @@ fails { blas.Error } {
                 let embedding = apply_optimizer(
                     mut optimizer_states,
                     0u64,
-                    state.model.embedding.weights,
+                    state.model.embedding.weights.clone(),
                     model_gradients.embedding
                 )
                 if embedding is .Some(embedding_weights) {
@@ -167,7 +167,7 @@ fails { blas.Error } {
                     let block_index = state.model.blocks.len() - 1u64 - reverse_index
                     let base = 1u64 + block_index * 16u64
                     let block_grad = model_gradients.blocks_reverse[reverse_index]
-                    let block = state.model.blocks[block_index]
+                    let block = state.model.blocks[block_index].clone()
 
                     let qw = apply_optimizer(mut optimizer_states, base, block.attention.query.weights, block_grad.attention.query_weights)
                     let qb = apply_optimizer(mut optimizer_states, base + 1u64, block.attention.query.bias, block_grad.attention.query_bias)
@@ -205,8 +205,8 @@ fails { blas.Error } {
                 }
 
                 let final_base = 1u64 + state.model.blocks.len() * 16u64
-                let final_gamma = apply_optimizer(mut optimizer_states, final_base, state.model.final_norm.gamma, model_gradients.final_norm.gamma)
-                let final_beta = apply_optimizer(mut optimizer_states, final_base + 1u64, state.model.final_norm.beta, model_gradients.final_norm.beta)
+                let final_gamma = apply_optimizer(mut optimizer_states, final_base, state.model.final_norm.gamma.clone(), model_gradients.final_norm.gamma)
+                let final_beta = apply_optimizer(mut optimizer_states, final_base + 1u64, state.model.final_norm.beta.clone(), model_gradients.final_norm.beta)
                 if final_gamma is .Some(g) {
                     state.model.final_norm.gamma = g
                 } else {
