@@ -21,21 +21,16 @@ fn tiny_state() -> Option<julia_blood.training.TrainingState> {
     .None
 }
 
-fn tiny_batch() -> (Vec<u64>, Vec<u64>) {
-    let inputs = Vec.new<u64>()
-    inputs.push(2u64)
-    inputs.push(3u64)
-    inputs.push(4u64)
-    let targets = Vec.new<u64>()
-    targets.push(3u64)
-    targets.push(4u64)
-    targets.push(5u64)
-    (inputs, targets)
-}
-
 test "training steps change parameters and advance every optimizer state" {
     if tiny_state() is .Some(state) {
-        let (inputs, targets) = tiny_batch()
+        let inputs = Vec.new<u64>()
+        inputs.push(2u64)
+        inputs.push(3u64)
+        inputs.push(4u64)
+        let targets = Vec.new<u64>()
+        targets.push(3u64)
+        targets.push(4u64)
+        targets.push(5u64)
         let before_weights = state.model.embedding.weights.clone()
 
         let first = provide {
@@ -88,7 +83,15 @@ test "training steps change parameters and advance every optimizer state" {
 
 test "training checkpoint preserves updated optimizer state for resume" {
     if tiny_state() is .Some(state) {
-        let (inputs, targets) = tiny_batch()
+        let inputs = Vec.new<u64>()
+        inputs.push(2u64)
+        inputs.push(3u64)
+        inputs.push(4u64)
+        let targets = Vec.new<u64>()
+        targets.push(3u64)
+        targets.push(4u64)
+        targets.push(5u64)
+
         let updated = provide {
             blas.cblas.Sys,
             blas.cblas.Live
