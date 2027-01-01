@@ -126,3 +126,76 @@ test "training checkpoint preserves updated optimizer state for resume" {
         assert false
     }
 }
+
+
+test "training reduces fixed batch loss after 100 updates" {
+    if tiny_state() is .Some(state) {
+        let inputs = Vec.new<u64>()
+        inputs.push(2u64)
+        inputs.push(3u64)
+        inputs.push(4u64)
+        let targets = Vec.new<u64>()
+        targets.push(3u64)
+        targets.push(4u64)
+        targets.push(5u64)
+
+        let learned = provide {
+            blas.cblas.Sys,
+            blas.cblas.Live
+        } {
+            let initial_logits = julia_blood.model.forward(
+                state.model.clone(), inputs.clone()
+            )?
+            if initial_logits is .Some(initial_output) {
+                let initial_loss = julia_blood.loss.cross_entropy(
+                    initial_output, targets.clone()
+                )
+                if initial_loss is .Some(before) {
+                    let current = state
+                    let completed = true
+                    for _ in 0u64..100u64 {
+                        if completed {
+                            let result = julia_blood.training.train_step(
+                                current, inputs.clone(), targets.clone()
+                            )?
+                            if result is .Some(updated) {
+                                current = updated.state
+                            } else {
+                                completed = false
+                            }
+                        }
+                    }
+                    if completed && current.step == 100u64 {
+                        let final_logits = julia_blood.model.forward(
+                            current.model.clone(), inputs.clone()
+                        )?
+                        if final_logits is .Some(final_output) {
+                            let final_loss = julia_blood.loss.cross_entropy(
+                                final_output, targets.clone()
+                            )
+                            if final_loss is .Some(after) {
+                                assert std.f32.is_finite(before.mean)
+                                assert std.f32.is_finite(after.mean)
+                                assert after.mean < before.mean
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                }
+            } else {
+                false
+            }
+        }
+        assert learned
+    } else {
+        assert false
+    }
+}
