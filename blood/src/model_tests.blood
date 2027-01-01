@@ -102,12 +102,11 @@ test "tiny model checkpoint round trips through the filesystem" {
             model: m
         }
 
-        let saved = provide { std.sys.MemFs } {
-            julia_blood.checkpoint.save("/julia-test.json", checkpoint)?
-        }
-        assert saved
-
         let loaded = provide { std.sys.MemFs } {
+            let saved = julia_blood.checkpoint.save(
+                "/julia-test.json", checkpoint.clone()
+            )?
+            assert saved
             julia_blood.checkpoint.load("/julia-test.json")?
         }
         assert julia_blood.checkpoint.is_compatible(loaded)
