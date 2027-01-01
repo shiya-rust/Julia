@@ -1,0 +1,150 @@
+namespace julia_blood.attention_tests
+
+fn identity_linear() -> Option<julia_blood.linear.Linear> {
+    let weights = Vec.new<f32>()
+    weights.push(1.0f32)
+    weights.push(0.0f32)
+    weights.push(0.0f32)
+    weights.push(1.0f32)
+
+    let bias = Vec.filled<f32>(2u64, 0.0f32)
+    let weight_tensor = julia_blood.tensor.new(2u64, 2u64, move weights)
+    let bias_tensor = julia_blood.tensor.new(1u64, 2u64, move bias)
+
+    if weight_tensor is .Some(w) {
+        if bias_tensor is .Some(b) {
+            return julia_blood.linear.new(2u64, 2u64, w, b)
+        }
+    }
+
+    .None
+}
+
+fn identity_attention() -> Option<julia_blood.attention.Attention> {
+    let q = identity_linear()
+    let k = identity_linear()
+    let v = identity_linear()
+    let o = identity_linear()
+
+    if q is .Some(query) {
+        if k is .Some(key) {
+            if v is .Some(value) {
+                if o is .Some(output) {
+                    return julia_blood.attention.new(
+                        2u64, 1u64, query, key, value, output
+                    )
+                }
+            }
+        }
+    }
+
+    .None
+}
+
+test "causal attention returns the input shape" {
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(0.0f32)
+    data.push(0.0f32)
+    data.push(1.0f32)
+
+    let input = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    if input is .Some(x) {
+        if identity_attention() is .Some(layer) {
+            let result = provide {
+                blas.cblas.Sys,
+                blas.cblas.Live
+            } {
+                julia_blood.attention.forward(layer, x)?
+            }
+
+            assert result is .Some(_)
+            if result is .Some(output) {
+                assert output.rows == 2u64
+                assert output.cols == 2u64
+                assert julia_blood.tensor.is_valid(output)
+            }
+        }
+    }
+}
+
+test "causal attention prevents future tokens changing earlier outputs" {
+    let first_data = Vec.new<f32>()
+    first_data.push(1.0f32)
+    first_data.push(0.0f32)
+
+    let extended_data = Vec.new<f32>()
+    extended_data.push(1.0f32)
+    extended_data.push(0.0f32)
+    extended_data.push(0.0f32)
+    extended_data.push(100.0f32)
+
+    let first_input = julia_blood.tensor.new(1u64, 2u64, move first_data)
+    let extended_input = julia_blood.tensor.new(2u64, 2u64, move extended_data)
+
+    if first_input is .Some(a) {
+        if extended_input is .Some(b) {
+            if identity_attention() is .Some(layer_a) {
+                if identity_attention() is .Some(layer_b) {
+                    let first_result = provide {
+                        blas.cblas.Sys,
+                        blas.cblas.Live
+                    } {
+                        julia_blood.attention.forward(layer_a, a)?
+                    }
+
+                    let extended_result = provide {
+                        blas.cblas.Sys,
+                        blas.cblas.Live
+                    } {
+                        julia_blood.attention.forward(layer_b, b)?
+                    }
+
+                    assert first_result is .Some(_)
+                    assert extended_result is .Some(_)
+
+                    if first_result is .Some(first_output) {
+                        if extended_result is .Some(extended_output) {
+                            assert julia_blood.tensor.get(
+                                first_output, 0u64, 0u64
+                            ) == julia_blood.tensor.get(
+                                extended_output, 0u64, 0u64
+                            )
+                            assert julia_blood.tensor.get(
+                                first_output, 0u64, 1u64
+                            ) == julia_blood.tensor.get(
+                                extended_output, 0u64, 1u64
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "attention rejects hidden dimensions not divisible by head count" {
+    let weights = Vec.filled<f32>(4u64, 1.0f32)
+    let bias = Vec.filled<f32>(2u64, 0.0f32)
+    let w = julia_blood.tensor.new(2u64, 2u64, move weights)
+    let b = julia_blood.tensor.new(1u64, 2u64, move bias)
+
+    if w is .Some(weight_tensor) {
+        if b is .Some(bias_tensor) {
+            if julia_blood.linear.new(
+                2u64, 2u64, weight_tensor, bias_tensor
+            ) is .Some(projection) {
+                let result = julia_blood.attention.new(
+                    2u64,
+                    3u64,
+                    projection,
+                    projection,
+                    projection,
+                    projection
+                )
+                assert result is .None
+            }
+        }
+    }
+}
