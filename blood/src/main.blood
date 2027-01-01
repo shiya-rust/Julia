@@ -64,6 +64,6 @@ fails { std.sys.IoError, blas.Error, std.Malformed, std.json.Bad } {
 
 pub fn main() -> u8
 needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, blas.Blas }
-fails { std.sys.IoError, blas.Error } {
+fails { std.sys.IoError, blas.Error, std.Malformed, std.json.Bad } {
     cli.run<JuliaCommand>(execute)
 }
