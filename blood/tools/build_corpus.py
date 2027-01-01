@@ -42,7 +42,8 @@ SOURCES = {
         "repo": "ccosme/FiReCS",
         "license": "CC-BY-4.0",
         "url": "https://huggingface.co/datasets/ccosme/FiReCS",
-    },\n}
+    },
+}
 
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 TAGALOG_MARKERS = re.compile(
