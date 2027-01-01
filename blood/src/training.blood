@@ -1,8 +1,9 @@
 namespace julia_blood.training
 
+@derive(std.Json)
 pub struct TrainingState {
     pub model: julia_blood.model.TransformerModel
-    pub optimizer_states: Map<u64, julia_blood.optimizer.AdamW>
+    pub optimizer_states: Map<str, julia_blood.optimizer.AdamW>
     pub step: u64
     pub tokens_seen: u64
     pub best_loss: f32
@@ -24,7 +25,7 @@ priv fn register_optimizer(
         parameters.rows, parameters.cols, learning_rate, weight_decay
     )
     if optimizer is .Some(value) {
-        states.insert(index, move value)
+        states.insert(std.text.show(index), move value)
         return true
     }
     false
@@ -36,7 +37,7 @@ priv fn apply_optimizer(
     parameters: julia_blood.tensor.Tensor,
     gradients: julia_blood.tensor.Tensor,
 ) -> Option<julia_blood.tensor.Tensor> {
-    let current = states.remove(index)
+    let current = states.remove(std.text.show(index))
     if current is .Some(optimizer_state) {
         let result = julia_blood.optimizer.update(
             optimizer_state, parameters, gradients
@@ -58,7 +59,7 @@ pub fn new(
         return .None
     }
 
-    let states = Map.new<u64, julia_blood.optimizer.AdamW>()
+    let states = Map.new<str, julia_blood.optimizer.AdamW>()
     if !register_optimizer(
         mut states, 0u64, model.embedding.weights, learning_rate, weight_decay
     ) {
