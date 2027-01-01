@@ -9,23 +9,25 @@ pub struct Checkpoint {
     pub model: julia_blood.model.TransformerModel
 }
 
-pub fn save(path: str, checkpoint: Checkpoint)
+pub fn save(path: str, checkpoint: Checkpoint) -> bool
 needs { std.sys.Fs }
-fails { std.sys.IoError, std.json.Bad } {
+fails { std.sys.IoError } {
     if checkpoint.format_version != 1u64 {
-        return
+        return false
     }
     let encoded = std.json.encode<Checkpoint>(checkpoint)
     std.sys.Fs.write(path, std.bytes.of_str(encoded))?
+    true
 }
 
 pub fn load(path: str) -> Checkpoint
 needs { std.sys.Fs }
 fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let encoded = std.sys.Fs.read_text(path)?
-    let checkpoint = std.json.decode<Checkpoint>(encoded)?
-    if checkpoint.format_version != 1u64 {
-        fail std.json.Bad
-    }
-    checkpoint
+    std.json.decode<Checkpoint>(encoded)?
+}
+
+pub fn is_compatible(checkpoint: Checkpoint) -> bool {
+    checkpoint.format_version == 1u64 &&
+    julia_blood.tensor.is_valid(checkpoint.model.embedding.weights)
 }
