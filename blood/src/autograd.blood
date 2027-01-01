@@ -232,3 +232,238 @@ fails { blas.Error } {
     }
     .None
 }
+
+pub struct AttentionGradients {
+    pub input: julia_blood.tensor.Tensor
+    pub query_weights: julia_blood.tensor.Tensor
+    pub query_bias: julia_blood.tensor.Tensor
+    pub key_weights: julia_blood.tensor.Tensor
+    pub key_bias: julia_blood.tensor.Tensor
+    pub value_weights: julia_blood.tensor.Tensor
+    pub value_bias: julia_blood.tensor.Tensor
+    pub output_weights: julia_blood.tensor.Tensor
+    pub output_bias: julia_blood.tensor.Tensor
+}
+
+priv fn copy_tensor(input: julia_blood.tensor.Tensor) -> Option<julia_blood.tensor.Tensor> {
+    if !julia_blood.tensor.is_valid(input) {
+        return .None
+    }
+    let data = Vec.with_capacity<f32>(input.rows * input.cols)
+    for i in 0u64..(input.rows * input.cols) {
+        data.push(input.data[i])
+    }
+    julia_blood.tensor.new(input.rows, input.cols, move data)
+}
+
+pub fn attention_backward(
+    layer: julia_blood.attention.Attention,
+    input: julia_blood.tensor.Tensor,
+    output_gradient: julia_blood.tensor.Tensor,
+) -> Option<AttentionGradients>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) ||
+       !julia_blood.tensor.is_valid(output_gradient) ||
+       input.cols != layer.hidden_features ||
+       output_gradient.rows != input.rows ||
+       output_gradient.cols != layer.hidden_features {
+        return .None
+    }
+
+    let q_input = copy_tensor(input)
+    let k_input = copy_tensor(input)
+    let v_input = copy_tensor(input)
+    if q_input is .Some(qx) {
+        if k_input is .Some(kx) {
+            if v_input is .Some(vx) {
+                let q_result = julia_blood.linear.forward(layer.query, qx)?
+                let k_result = julia_blood.linear.forward(layer.key, kx)?
+                let v_result = julia_blood.linear.forward(layer.value, vx)?
+                if q_result is .Some(q) {
+                    if k_result is .Some(k) {
+                        if v_result is .Some(v) {
+                            let sequence = input.rows
+                            let hidden = layer.hidden_features
+                            let head_dim = layer.head_features
+                            let scale = 1.0f32 / std.f32.sqrt(head_dim.to_f32())
+                            let context_data = Vec.with_capacity<f32>(sequence * hidden)
+
+                            for token in 0u64..sequence {
+                                for head in 0u64..layer.heads {
+                                    let scores = Vec.with_capacity<f32>(token + 1u64)
+                                    let maximum = -3.402823466e+38f32
+                                    for previous in 0u64..(token + 1u64) {
+                                        let dot = 0.0f32
+                                        for feature in 0u64..head_dim {
+                                            let col = head * head_dim + feature
+                                            dot = dot + q.data[token * hidden + col] *
+                                                k.data[previous * hidden + col]
+                                        }
+                                        let score = dot * scale
+                                        scores.push(score)
+                                        maximum = std.f32.max(maximum, score)
+                                    }
+                                    let probabilities = Vec.with_capacity<f32>(token + 1u64)
+                                    let denominator = 0.0f32
+                                    for j in 0u64..scores.len() {
+                                        let p = std.f32.exp(scores[j] - maximum)
+                                        probabilities.push(p)
+                                        denominator = denominator + p
+                                    }
+                                    for feature in 0u64..head_dim {
+                                        let col = head * head_dim + feature
+                                        let value_sum = 0.0f32
+                                        for previous in 0u64..(token + 1u64) {
+                                            value_sum = value_sum +
+                                                probabilities[previous] / denominator *
+                                                v.data[previous * hidden + col]
+                                        }
+                                        context_data.push(value_sum)
+                                    }
+                                }
+                            }
+
+                            let context = julia_blood.tensor.new(
+                                sequence, hidden, move context_data
+                            )
+                            if context is .Some(context_tensor) {
+                                let output_gradients = linear_backward(
+                                    layer.output, context_tensor, output_gradient
+                                )
+                                if output_gradients is .Some(output) {
+                                    let dq_data = Vec.filled<f32>(
+                                        sequence * hidden, 0.0f32
+                                    )
+                                    let dk_data = Vec.filled<f32>(
+                                        sequence * hidden, 0.0f32
+                                    )
+                                    let dv_data = Vec.filled<f32>(
+                                        sequence * hidden, 0.0f32
+                                    )
+
+                                    for token in 0u64..sequence {
+                                        for head in 0u64..layer.heads {
+                                            let scores = Vec.with_capacity<f32>(token + 1u64)
+                                            let maximum = -3.402823466e+38f32
+                                            for previous in 0u64..(token + 1u64) {
+                                                let dot = 0.0f32
+                                                for feature in 0u64..head_dim {
+                                                    let col = head * head_dim + feature
+                                                    dot = dot + q.data[token * hidden + col] *
+                                                        k.data[previous * hidden + col]
+                                                }
+                                                let score = dot * scale
+                                                scores.push(score)
+                                                maximum = std.f32.max(maximum, score)
+                                            }
+                                            let probabilities = Vec.with_capacity<f32>(token + 1u64)
+                                            let denominator = 0.0f32
+                                            for j in 0u64..scores.len() {
+                                                let p = std.f32.exp(scores[j] - maximum)
+                                                probabilities.push(p)
+                                                denominator = denominator + p
+                                            }
+
+                                            let probability_gradients = Vec.with_capacity<f32>(token + 1u64)
+                                            let probability_dot = 0.0f32
+                                            for previous in 0u64..(token + 1u64) {
+                                                let dp = 0.0f32
+                                                for feature in 0u64..head_dim {
+                                                    let col = head * head_dim + feature
+                                                    dp = dp +
+                                                        output.input.data[token * hidden + col] *
+                                                        v.data[previous * hidden + col]
+                                                }
+                                                probability_gradients.push(dp)
+                                                probability_dot = probability_dot +
+                                                    (probabilities[previous] / denominator) * dp
+                                            }
+
+                                            for previous in 0u64..(token + 1u64) {
+                                                let probability = probabilities[previous] / denominator
+                                                let score_gradient = probability *
+                                                    (probability_gradients[previous] - probability_dot)
+                                                for feature in 0u64..head_dim {
+                                                    let col = head * head_dim + feature
+                                                    dv_data[previous * hidden + col] =
+                                                        dv_data[previous * hidden + col] +
+                                                        probability *
+                                                        output.input.data[token * hidden + col]
+                                                    dq_data[token * hidden + col] =
+                                                        dq_data[token * hidden + col] +
+                                                        score_gradient * k.data[previous * hidden + col] * scale
+                                                    dk_data[previous * hidden + col] =
+                                                        dk_data[previous * hidden + col] +
+                                                        score_gradient * q.data[token * hidden + col] * scale
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    let dq = julia_blood.tensor.new(
+                                        sequence, hidden, move dq_data
+                                    )
+                                    let dk = julia_blood.tensor.new(
+                                        sequence, hidden, move dk_data
+                                    )
+                                    let dv = julia_blood.tensor.new(
+                                        sequence, hidden, move dv_data
+                                    )
+                                    if dq is .Some(query_gradient) {
+                                        if dk is .Some(key_gradient) {
+                                            if dv is .Some(value_gradient) {
+                                                let q_grads = linear_backward(
+                                                    layer.query, input, query_gradient
+                                                )
+                                                let k_grads = linear_backward(
+                                                    layer.key, input, key_gradient
+                                                )
+                                                let v_grads = linear_backward(
+                                                    layer.value, input, value_gradient
+                                                )
+                                                if q_grads is .Some(qg) {
+                                                    if k_grads is .Some(kg) {
+                                                        if v_grads is .Some(vg) {
+                                                            let input_data = Vec.with_capacity<f32>(
+                                                                sequence * hidden
+                                                            )
+                                                            for i in 0u64..(sequence * hidden) {
+                                                                input_data.push(
+                                                                    qg.input.data[i] +
+                                                                    kg.input.data[i] +
+                                                                    vg.input.data[i]
+                                                                )
+                                                            }
+                                                            let dx = julia_blood.tensor.new(
+                                                                sequence, hidden, move input_data
+                                                            )
+                                                            if dx is .Some(input_grad) {
+                                                                return .Some(AttentionGradients {
+                                                                    input: input_grad
+                                                                    query_weights: qg.weights
+                                                                    query_bias: qg.bias
+                                                                    key_weights: kg.weights
+                                                                    key_bias: kg.bias
+                                                                    value_weights: vg.weights
+                                                                    value_bias: vg.bias
+                                                                    output_weights: output.weights
+                                                                    output_bias: output.bias
+                                                                })
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    .None
+}
