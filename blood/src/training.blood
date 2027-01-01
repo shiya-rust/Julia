@@ -127,7 +127,7 @@ pub fn new(
 }
 
 pub fn train_step(
-    mut state: TrainingState,
+    state: TrainingState,
     token_ids: Vec<u64>,
     targets: Vec<u64>,
 ) -> Option<TrainingStepResult>
@@ -140,13 +140,15 @@ fails { blas.Error } {
         return .None
     }
 
-    let optimizer_states = state.optimizer_states.clone()
-    let forward_model = state.model.clone()
+    let mut next_state = next_state.clone()
+
+    let optimizer_states = next_state.optimizer_states.clone()
+    let forward_model = next_state.model.clone()
     let logits = julia_blood.model.forward(forward_model, token_ids.clone())?
     if logits is .Some(output) {
         let loss = julia_blood.loss.cross_entropy(output, targets)
         if loss is .Some(loss_value) {
-            let backward_model = state.model.clone()
+            let backward_model = next_state.model.clone()
             let gradients = julia_blood.autograd.model_backward(
                 backward_model, token_ids, loss_value.gradient
             )?
@@ -154,20 +156,20 @@ fails { blas.Error } {
                 let embedding = apply_optimizer(
                     mut optimizer_states,
                     0u64,
-                    state.model.embedding.weights.clone(),
+                    next_state.model.embedding.weights.clone(),
                     model_gradients.embedding
                 )
                 if embedding is .Some(embedding_weights) {
-                    state.model.embedding.weights = embedding_weights
+                    next_state.model.embedding.weights = embedding_weights
                 } else {
                     return .None
                 }
 
-                for reverse_index in 0u64..state.model.blocks.len() {
-                    let block_index = state.model.blocks.len() - 1u64 - reverse_index
+                for reverse_index in 0u64..next_state.model.blocks.len() {
+                    let block_index = next_state.model.blocks.len() - 1u64 - reverse_index
                     let base = 1u64 + block_index * 16u64
                     let block_grad = model_gradients.blocks_reverse[reverse_index]
-                    let block = state.model.blocks[block_index].clone()
+                    let block = next_state.model.blocks[block_index].clone()
 
                     let qw = apply_optimizer(mut optimizer_states, base, block.attention.query.weights, block_grad.attention.query_weights)
                     let qb = apply_optimizer(mut optimizer_states, base + 1u64, block.attention.query.bias, block_grad.attention.query_bias)
@@ -186,44 +188,44 @@ fails { blas.Error } {
                     let fng = apply_optimizer(mut optimizer_states, base + 14u64, block.feed_forward_norm.gamma, block_grad.feed_forward_norm.gamma)
                     let fnb = apply_optimizer(mut optimizer_states, base + 15u64, block.feed_forward_norm.beta, block_grad.feed_forward_norm.beta)
 
-                    if qw is .Some(x) { state.model.blocks[block_index].attention.query.weights = x } else { return .None }
-                    if qb is .Some(x) { state.model.blocks[block_index].attention.query.bias = x } else { return .None }
-                    if kw is .Some(x) { state.model.blocks[block_index].attention.key.weights = x } else { return .None }
-                    if kb is .Some(x) { state.model.blocks[block_index].attention.key.bias = x } else { return .None }
-                    if vw is .Some(x) { state.model.blocks[block_index].attention.value.weights = x } else { return .None }
-                    if vb is .Some(x) { state.model.blocks[block_index].attention.value.bias = x } else { return .None }
-                    if ow is .Some(x) { state.model.blocks[block_index].attention.output.weights = x } else { return .None }
-                    if ob is .Some(x) { state.model.blocks[block_index].attention.output.bias = x } else { return .None }
-                    if ang is .Some(x) { state.model.blocks[block_index].attention_norm.gamma = x } else { return .None }
-                    if anb is .Some(x) { state.model.blocks[block_index].attention_norm.beta = x } else { return .None }
-                    if fw1 is .Some(x) { state.model.blocks[block_index].feed_forward.first.weights = x } else { return .None }
-                    if fb1 is .Some(x) { state.model.blocks[block_index].feed_forward.first.bias = x } else { return .None }
-                    if fw2 is .Some(x) { state.model.blocks[block_index].feed_forward.second.weights = x } else { return .None }
-                    if fb2 is .Some(x) { state.model.blocks[block_index].feed_forward.second.bias = x } else { return .None }
-                    if fng is .Some(x) { state.model.blocks[block_index].feed_forward_norm.gamma = x } else { return .None }
-                    if fnb is .Some(x) { state.model.blocks[block_index].feed_forward_norm.beta = x } else { return .None }
+                    if qw is .Some(x) { next_state.model.blocks[block_index].attention.query.weights = x } else { return .None }
+                    if qb is .Some(x) { next_state.model.blocks[block_index].attention.query.bias = x } else { return .None }
+                    if kw is .Some(x) { next_state.model.blocks[block_index].attention.key.weights = x } else { return .None }
+                    if kb is .Some(x) { next_state.model.blocks[block_index].attention.key.bias = x } else { return .None }
+                    if vw is .Some(x) { next_state.model.blocks[block_index].attention.value.weights = x } else { return .None }
+                    if vb is .Some(x) { next_state.model.blocks[block_index].attention.value.bias = x } else { return .None }
+                    if ow is .Some(x) { next_state.model.blocks[block_index].attention.output.weights = x } else { return .None }
+                    if ob is .Some(x) { next_state.model.blocks[block_index].attention.output.bias = x } else { return .None }
+                    if ang is .Some(x) { next_state.model.blocks[block_index].attention_norm.gamma = x } else { return .None }
+                    if anb is .Some(x) { next_state.model.blocks[block_index].attention_norm.beta = x } else { return .None }
+                    if fw1 is .Some(x) { next_state.model.blocks[block_index].feed_forward.first.weights = x } else { return .None }
+                    if fb1 is .Some(x) { next_state.model.blocks[block_index].feed_forward.first.bias = x } else { return .None }
+                    if fw2 is .Some(x) { next_state.model.blocks[block_index].feed_forward.second.weights = x } else { return .None }
+                    if fb2 is .Some(x) { next_state.model.blocks[block_index].feed_forward.second.bias = x } else { return .None }
+                    if fng is .Some(x) { next_state.model.blocks[block_index].feed_forward_norm.gamma = x } else { return .None }
+                    if fnb is .Some(x) { next_state.model.blocks[block_index].feed_forward_norm.beta = x } else { return .None }
                 }
 
-                let final_base = 1u64 + state.model.blocks.len() * 16u64
-                let final_gamma = apply_optimizer(mut optimizer_states, final_base, state.model.final_norm.gamma.clone(), model_gradients.final_norm.gamma)
-                let final_beta = apply_optimizer(mut optimizer_states, final_base + 1u64, state.model.final_norm.beta.clone(), model_gradients.final_norm.beta)
+                let final_base = 1u64 + next_state.model.blocks.len() * 16u64
+                let final_gamma = apply_optimizer(mut optimizer_states, final_base, next_state.model.final_norm.gamma.clone(), model_gradients.final_norm.gamma)
+                let final_beta = apply_optimizer(mut optimizer_states, final_base + 1u64, next_state.model.final_norm.beta.clone(), model_gradients.final_norm.beta)
                 if final_gamma is .Some(g) {
-                    state.model.final_norm.gamma = g
+                    next_state.model.final_norm.gamma = g
                 } else {
                     return .None
                 }
                 if final_beta is .Some(b) {
-                    state.model.final_norm.beta = b
+                    next_state.model.final_norm.beta = b
                 } else {
                     return .None
                 }
 
-                state.optimizer_states = optimizer_states
-                state.step = state.step + 1u64
-                state.tokens_seen = state.tokens_seen + token_ids.len()
-                state.best_loss = std.f32.min(state.best_loss, loss_value.mean)
+                next_state.optimizer_states = optimizer_states
+                next_state.step = next_state.step + 1u64
+                next_state.tokens_seen = next_state.tokens_seen + token_ids.len()
+                next_state.best_loss = std.f32.min(next_state.best_loss, loss_value.mean)
                 return .Some(TrainingStepResult {
-                    state: state
+                    state: next_state
                     loss: loss_value.mean
                 })
             }
