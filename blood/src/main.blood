@@ -1,18 +1,69 @@
 namespace julia_blood.main
 
-pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
-    let small = julia_blood.config.default_config()
-    let large = julia_blood.config.large_config()
+@derive(cli.Command)
+pub struct JuliaCommand {
+    @cli.Command(positional: true, help: "report, train, or resume")
+    operation: str,
+    @cli.Command(short: "d", help: "Prepared token dataset", default: "data/julia-tokenizer/train.tokens")
+    dataset: str,
+    @cli.Command(short: "s", help: "Number of training steps", default: "100")
+    steps: u64,
+    @cli.Command(short: "l", help: "Sequence length", default: "64")
+    sequence_length: u64,
+    @cli.Command(short: "c", help: "Checkpoint path", default: "checkpoints/julia-training.json")
+    checkpoint: str,
+}
 
-    if !julia_blood.model.config_is_supported(small) ||
-       !julia_blood.model.config_is_supported(large) {
-        std.sys.Stdio.write_out("Invalid Julia model configuration\n")?
-        return 1
+fn execute(command: JuliaCommand) -> u8
+needs { std.sys.Stdio, std.sys.Fs, blas.Blas }
+fails { std.sys.IoError, blas.Error } {
+    if command.operation == "report" {
+        let small = julia_blood.config.default_config()
+        let large = julia_blood.config.large_config()
+        std.sys.Stdio.write_out("Julia Blood Architecture Report\n")?
+        std.sys.Stdio.write_out("10M model: ${julia_blood.model.parameter_count(small)} parameters\n")?
+        std.sys.Stdio.write_out("300M model: ${julia_blood.model.parameter_count(large)} parameters\n")?
+        return 0
     }
+    if command.steps == 0u64 || command.sequence_length == 0u64 {
+        std.sys.Stdio.write_out("steps and sequence length must be positive\n")?
+        return 2
+    }
+    let state = if command.operation == "train" {
+        let model = julia_blood.model.new(julia_blood.config.default_config())
+        if model is .Some(value) {
+            julia_blood.training.new(value, 0.0001f32, 0.01f32)
+        } else { .None }
+    } else if command.operation == "resume" {
+        let saved = julia_blood.checkpoint.load_training(command.checkpoint)
+        if saved is .Some(checkpoint) { .Some(checkpoint.state) } else { .None }
+    } else {
+        std.sys.Stdio.write_out("Unknown operation. Use report, train, or resume.\n")?
+        return 2
+    }
+    if state is .Some(initial_state) {
+        let dataset = julia_blood.training.load_token_dataset(command.dataset, 32768u64)
+        if dataset is .Some(tokens) {
+            let result = julia_blood.training.fit(initial_state, tokens, command.steps, command.sequence_length)?
+            if result is .Some(report) {
+                let saved = julia_blood.checkpoint.save_training(command.checkpoint, report.state)?
+                if saved {
+                    std.sys.Stdio.write_out("Training steps: ${report.completed_steps}\n")?
+                    std.sys.Stdio.write_out("Step: ${report.state.step}\n")?
+                    std.sys.Stdio.write_out("Tokens seen: ${report.state.tokens_seen}\n")?
+                    std.sys.Stdio.write_out("Last loss: ${report.last_loss}\n")?
+                    std.sys.Stdio.write_out("Checkpoint: ${command.checkpoint}\n")?
+                    return 0
+                }
+            }
+        }
+    }
+    std.sys.Stdio.write_out("Training failed. Check dataset, checkpoint path, and available memory.\n")?
+    1
+}
 
-    std.sys.Stdio.write_out("Julia Blood Architecture Report\n")?
-    std.sys.Stdio.write_out("10M model: ${julia_blood.model.parameter_count(small)} parameters\n")?
-    std.sys.Stdio.write_out("300M model: ${julia_blood.model.parameter_count(large)} parameters\n")?
-
-    0
+pub fn main() -> u8
+needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, blas.Blas }
+fails { std.sys.IoError, blas.Error } {
+    cli.run<JuliaCommand>(execute)
 }
