@@ -46,7 +46,7 @@ needs { std.sys.Fs }
 fails { std.sys.IoError } {
     let checkpoint = TrainingCheckpoint {
         format_version: 1u64
-        state: state
+        state: state.clone()
     }
     let encoded = std.json.encode<TrainingCheckpoint>(checkpoint)
     std.sys.Fs.write(path, std.bytes.of_str(encoded))?
@@ -59,7 +59,7 @@ fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let encoded = std.sys.Fs.read_text(path)?
     let checkpoint = std.json.decode<TrainingCheckpoint>(encoded)?
     if checkpoint.format_version != 1u64 {
-        fail std.json.Bad
+        fail std.json.Bad {}
     }
     checkpoint
 }
