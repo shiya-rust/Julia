@@ -1,0 +1,74 @@
+namespace julia_blood.loss
+
+pub struct CrossEntropyResult {
+    pub mean: f32
+    pub gradient: julia_blood.tensor.Tensor
+}
+
+pub fn cross_entropy(
+    logits: julia_blood.tensor.Tensor,
+    targets: Vec<u64>,
+) -> Option<CrossEntropyResult> {
+    if !julia_blood.tensor.is_valid(logits) ||
+       logits.rows != targets.len() ||
+       targets.is_empty() {
+        return .None
+    }
+
+    let gradient = Vec.with_capacity<f32>(logits.rows * logits.cols)
+    let total_loss = 0.0f32
+
+    for row in 0u64..logits.rows {
+        if targets.get_cloned(row) is .Some(target) {
+            if target >= logits.cols {
+                return .None
+            }
+
+            let maximum = -3.402823466e+38f32
+            for col in 0u64..logits.cols {
+                maximum = std.f32.max(maximum, logits.data[row * logits.cols + col])
+            }
+
+            let denominator = 0.0f32
+            let exponentials = Vec.with_capacity<f32>(logits.cols)
+            for col in 0u64..logits.cols {
+                let value = std.f32.exp(
+                    logits.data[row * logits.cols + col] - maximum
+                )
+                exponentials.push(value)
+                denominator = denominator + value
+            }
+            if denominator <= 0.0f32 || !std.f32.is_finite(denominator) {
+                return .None
+            }
+
+            let target_probability = exponentials[target] / denominator
+            if target_probability <= 0.0f32 {
+                return .None
+            }
+            total_loss = total_loss - std.f32.ln(target_probability)
+
+            for col in 0u64..logits.cols {
+                let probability = exponentials[col] / denominator
+                if col == target {
+                    gradient.push((probability - 1.0f32) / logits.rows.to_f32())
+                } else {
+                    gradient.push(probability / logits.rows.to_f32())
+                }
+            }
+        } else {
+            return .None
+        }
+    }
+
+    let gradient_tensor = julia_blood.tensor.new(
+        logits.rows, logits.cols, move gradient
+    )
+    if gradient_tensor is .Some(g) {
+        return .Some(CrossEntropyResult {
+            mean: total_loss / logits.rows.to_f32()
+            gradient: g
+        })
+    }
+    .None
+}
