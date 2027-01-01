@@ -33,7 +33,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             let model = julia_blood.model.new(julia_blood.config.default_config())
             if model is .Some(value) {
                 julia_blood.training.new(value, 0.0001f32, 0.01f32)
-            } else { Option.None }
+            } else { Option<julia_blood.training.TrainingState>.None }
         } else if command.operation == "resume" {
             let saved = julia_blood.checkpoint.load_training(command.checkpoint)
             .Some(saved.state)
@@ -69,7 +69,9 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
 }
 
 pub fn main() -> u8
-needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs, blas.Blas }
+needs { std.sys.Env, std.sys.Process, std.sys.Stdio, std.sys.Fs }
 fails { std.sys.IoError, blas.Error, std.Malformed, std.json.Bad } {
-    cli.run<JuliaCommand>(execute)
+    provide { blas.Ref } {
+        cli.run<JuliaCommand>(execute)
+    }
 }
