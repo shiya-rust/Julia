@@ -31,7 +31,7 @@ fn identity_attention() -> Option<julia_blood.attention.Attention> {
             if v is .Some(value) {
                 if o is .Some(output) {
                     return julia_blood.attention.new(
-                        2u64, 1u64, query, key, value, output
+                        2u64, 1u64, move query, move key, move value, move output
                     )
                 }
             }
@@ -137,10 +137,10 @@ test "attention rejects hidden dimensions not divisible by head count" {
                     let result = julia_blood.attention.new(
                         2u64,
                         3u64,
-                        query,
-                        key,
-                        value,
-                        output
+                        move query,
+                        move key,
+                        move value,
+                        move output
                     )
                     assert result is .None
                 }
