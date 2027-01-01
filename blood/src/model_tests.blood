@@ -90,3 +90,31 @@ test "parameter count includes all normalization scale and bias values" {
     assert breakdown.normalization == 24u64
     assert breakdown.total == 244u64
 }
+
+test "tiny model checkpoint round trips through the filesystem" {
+    let model = julia_blood.model.new(tiny_config())
+    if model is .Some(m) {
+        let checkpoint = julia_blood.checkpoint.Checkpoint {
+            format_version: 1u64
+            step: 7u64
+            tokens_seen: 128u64
+            best_loss: 1.25f32
+            model: m
+        }
+
+        let saved = provide { std.sys.MemFs } {
+            julia_blood.checkpoint.save("/julia-test.json", checkpoint)?
+        }
+        assert saved
+
+        let loaded = provide { std.sys.MemFs } {
+            julia_blood.checkpoint.load("/julia-test.json")?
+        }
+        assert julia_blood.checkpoint.is_compatible(loaded)
+        assert loaded.step == 7u64
+        assert loaded.tokens_seen == 128u64
+        assert loaded.model.vocabulary_size == 16u64
+    } else {
+        assert false
+    }
+}
