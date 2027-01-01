@@ -10,6 +10,7 @@ pub struct ParameterBreakdown {
     pub total: u64
 }
 
+@derive(std.Json)
 pub struct TransformerModel {
     pub vocabulary_size: u64
     pub hidden_size: u64
