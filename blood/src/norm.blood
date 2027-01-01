@@ -1,5 +1,6 @@
 namespace julia_blood.norm
 
+@derive(std.Json)
 pub struct LayerNorm {
     pub features: u64
     pub gamma: julia_blood.tensor.Tensor
