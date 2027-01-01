@@ -319,7 +319,7 @@ test "prepared token dataset reads little endian IDs" {
         bytes.push(0u8)
         bytes.push(0u8)
         std.sys.Fs.write("/prepared.tokens", bytes)?
-        let dataset = julia_blood.training.load_token_dataset("/prepared.tokens", 16u64)
+        let dataset = julia_blood.training.load_token_dataset("/prepared.tokens", 16u64)?
         assert dataset is .Some(_)
         if dataset is .Some(value) {
             assert value.tokens.len() == 3u64
