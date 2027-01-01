@@ -495,68 +495,65 @@ fails { blas.Error } {
     if original is .Some(residual_input) {
         let attended = julia_blood.attention.forward(block.attention, input)?
         if attended is .Some(attention_output) {
-            let attention_residual = julia_blood.tensor.add(
-                residual_input, attention_output
-            )
+            let attention_residual = julia_blood.tensor.add(residual_input, attention_output)
             if attention_residual is .Some(after_attention) {
-                let normalized = julia_blood.norm.forward(
-                    block.attention_norm, after_attention
-                )
+                let normalized = julia_blood.norm.forward(block.attention_norm, after_attention)
                 if normalized is .Some(normed) {
                     let normed_copy = copy_tensor(normed)
-                    let feed_output = julia_blood.feed_forward.forward(
-                        block.feed_forward, normed
-                    )?
+                    let feed_output = julia_blood.feed_forward.forward(block.feed_forward, normed)?
                     if feed_output is .Some(feed) {
                         if normed_copy is .Some(normed_residual) {
-                            let feed_residual = julia_blood.tensor.add(
-                                normed_residual, feed
-                            )
+                            let feed_residual = julia_blood.tensor.add(normed_residual, feed)
                             if feed_residual is .Some(after_feed) {
                                 let feed_norm_grad = layer_norm_backward(
-                                    block.feed_forward_norm,
-                                    after_feed,
-                                    output_gradient
+                                    block.feed_forward_norm, after_feed, output_gradient
                                 )
                                 if feed_norm_grad is .Some(dfeed_norm) {
                                     let feed_grad = feed_forward_backward(
-                                        block.feed_forward,
-                                        normed_residual,
-                                        dfeed_norm.input
+                                        block.feed_forward, normed_residual, dfeed_norm.input
                                     )?
                                     if feed_grad is .Some(dfeed) {
-                                        let attention_norm_grad = layer_norm_backward(
-                                            block.attention_norm,
-                                            after_attention,
-                                            dfeed.input
+                                        let combined = Vec.with_capacity<f32>(
+                                            dfeed.input.rows * dfeed.input.cols
                                         )
-                                        if attention_norm_grad is .Some(dattention_norm) {
-                                            let attention_grad = attention_backward(
-                                                block.attention,
-                                                residual_input,
-                                                dattention_norm.input
-                                            )?
-                                            if attention_grad is .Some(dattention) {
-                                                let total_input = Vec.with_capacity<f32>(
-                                                    input.rows * input.cols
-                                                )
-                                                for i in 0u64..(input.rows * input.cols) {
-                                                    total_input.push(
-                                                        dattention.input.data[i] +
-                                                        dattention_norm.input.data[i]
+                                        for i in 0u64..(dfeed.input.rows * dfeed.input.cols) {
+                                            combined.push(
+                                                dfeed.input.data[i] + dfeed_norm.input.data[i]
+                                            )
+                                        }
+                                        let combined_tensor = julia_blood.tensor.new(
+                                            dfeed.input.rows, dfeed.input.cols, move combined
+                                        )
+                                        if combined_tensor is .Some(dnorm1) {
+                                            let attention_norm_grad = layer_norm_backward(
+                                                block.attention_norm, after_attention, dnorm1
+                                            )
+                                            if attention_norm_grad is .Some(dattention_norm) {
+                                                let attention_grad = attention_backward(
+                                                    block.attention, residual_input, dattention_norm.input
+                                                )?
+                                                if attention_grad is .Some(dattention) {
+                                                    let total_input = Vec.with_capacity<f32>(
+                                                        input.rows * input.cols
                                                     )
-                                                }
-                                                let dx = julia_blood.tensor.new(
-                                                    input.rows, input.cols, move total_input
-                                                )
-                                                if dx is .Some(input_grad) {
-                                                    return .Some(TransformerBlockGradients {
-                                                        input: input_grad
-                                                        attention: dattention
-                                                        attention_norm: dattention_norm
-                                                        feed_forward: dfeed
-                                                        feed_forward_norm: dfeed_norm
-                                                    })
+                                                    for i in 0u64..(input.rows * input.cols) {
+                                                        total_input.push(
+                                                            dattention.input.data[i] +
+                                                            dattention_norm.input.data[i]
+                                                        )
+                                                    }
+                                                    let dx = julia_blood.tensor.new(
+                                                        input.rows, input.cols, move total_input
+                                                    )
+                                                    if dx is .Some(input_grad) {
+                                                        return .Some(TransformerBlockGradients {
+                                                            input: input_grad
+                                                            attention: dattention
+                                                            attention_norm: dattention_norm
+                                                            feed_forward: dfeed
+                                                            feed_forward_norm: dfeed_norm
+                                                        })
+                                                    }
                                                 }
                                             }
                                         }
