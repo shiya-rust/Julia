@@ -1,0 +1,124 @@
+namespace julia_blood.optimizer
+
+pub struct AdamW {
+    pub learning_rate: f32
+    pub beta1: f32
+    pub beta2: f32
+    pub epsilon: f32
+    pub weight_decay: f32
+    pub step: u64
+    pub first_moment: julia_blood.tensor.Tensor
+    pub second_moment: julia_blood.tensor.Tensor
+}
+
+pub struct AdamWResult {
+    pub parameters: julia_blood.tensor.Tensor
+    pub optimizer: AdamW
+}
+
+pub fn new(
+    rows: u64,
+    cols: u64,
+    learning_rate: f32,
+    weight_decay: f32,
+) -> Option<AdamW> {
+    if rows == 0 || cols == 0 ||
+       learning_rate <= 0.0f32 || weight_decay < 0.0f32 {
+        return .None
+    }
+    let first = julia_blood.tensor.zeros(rows, cols)
+    let second = julia_blood.tensor.zeros(rows, cols)
+    if first is .Some(m) {
+        if second is .Some(v) {
+            return .Some(AdamW {
+                learning_rate: learning_rate
+                beta1: 0.9f32
+                beta2: 0.999f32
+                epsilon: 0.00000001f32
+                weight_decay: weight_decay
+                step: 0u64
+                first_moment: m
+                second_moment: v
+            })
+        }
+    }
+    .None
+}
+
+pub fn update(
+    state: AdamW,
+    parameters: julia_blood.tensor.Tensor,
+    gradients: julia_blood.tensor.Tensor,
+) -> Option<AdamWResult> {
+    if !julia_blood.tensor.is_valid(parameters) ||
+       !julia_blood.tensor.is_valid(gradients) ||
+       parameters.rows != gradients.rows ||
+       parameters.cols != gradients.cols ||
+       state.first_moment.rows != parameters.rows ||
+       state.first_moment.cols != parameters.cols ||
+       state.second_moment.rows != parameters.rows ||
+       state.second_moment.cols != parameters.cols ||
+       state.step == std.u64.MAX {
+        return .None
+    }
+
+    let next_step = state.step + 1u64
+    let correction1 = 1.0f32 - std.f32.pow(state.beta1, next_step.to_f32())
+    let correction2 = 1.0f32 - std.f32.pow(state.beta2, next_step.to_f32())
+    if correction1 <= 0.0f32 || correction2 <= 0.0f32 {
+        return .None
+    }
+
+    let count = parameters.rows * parameters.cols
+    let updated = Vec.with_capacity<f32>(count)
+    let first_values = Vec.with_capacity<f32>(count)
+    let second_values = Vec.with_capacity<f32>(count)
+
+    for i in 0u64..count {
+        let gradient = gradients.data[i]
+        let m = state.beta1 * state.first_moment.data[i] +
+            (1.0f32 - state.beta1) * gradient
+        let v = state.beta2 * state.second_moment.data[i] +
+            (1.0f32 - state.beta2) * gradient * gradient
+        let m_hat = m / correction1
+        let v_hat = v / correction2
+        let adaptive = m_hat / (std.f32.sqrt(v_hat) + state.epsilon)
+        let decayed = parameters.data[i] *
+            (1.0f32 - state.learning_rate * state.weight_decay)
+        updated.push(decayed - state.learning_rate * adaptive)
+        first_values.push(m)
+        second_values.push(v)
+    }
+
+    let next_parameters = julia_blood.tensor.new(
+        parameters.rows, parameters.cols, move updated
+    )
+    let next_first = julia_blood.tensor.new(
+        parameters.rows, parameters.cols, move first_values
+    )
+    let next_second = julia_blood.tensor.new(
+        parameters.rows, parameters.cols, move second_values
+    )
+
+    if next_parameters is .Some(p) {
+        if next_first is .Some(m) {
+            if next_second is .Some(v) {
+                let next_state = AdamW {
+                    learning_rate: state.learning_rate
+                    beta1: state.beta1
+                    beta2: state.beta2
+                    epsilon: state.epsilon
+                    weight_decay: state.weight_decay
+                    step: next_step
+                    first_moment: m
+                    second_moment: v
+                }
+                return .Some(AdamWResult {
+                    parameters: p
+                    optimizer: next_state
+                })
+            }
+        }
+    }
+    .None
+}
