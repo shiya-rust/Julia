@@ -42,7 +42,7 @@ SOURCES = {
         "repo": "ccosme/FiReCS",
         "license": "CC-BY-4.0",
         "url": "https://huggingface.co/datasets/ccosme/FiReCS",
-    },}
+    },\n}
 
 WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 TAGALOG_MARKERS = re.compile(
@@ -229,8 +229,7 @@ def main() -> int:
         "license_note": (
             "Per-document provenance is recorded in matching *.provenance.jsonl files. "
             "PH Pretrain rows are included only when redistribute=true and train_only=false. "
-            "TagaSenti is excluded unless --include-tagasenti is supplied; it is CC-BY-SA-4.0 "
-            "and its examples are sentiment-domain language exposure, not general dialogue. "
+            "FiReCS is CC-BY-4.0 and its examples are product/service-review language exposure, not general dialogue. "
             "Review all source terms and attribution obligations before redistribution."
         ),
         "errors": errors,
