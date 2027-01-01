@@ -1,0 +1,92 @@
+namespace julia_blood.norm
+
+pub struct LayerNorm {
+    pub features: u64
+    pub gamma: julia_blood.tensor.Tensor
+    pub beta: julia_blood.tensor.Tensor
+    pub epsilon: f32
+}
+
+pub fn new(
+    features: u64,
+    move gamma: julia_blood.tensor.Tensor,
+    move beta: julia_blood.tensor.Tensor,
+    epsilon: f32,
+) -> Option<LayerNorm> {
+    if features == 0 || epsilon <= 0.0f32 {
+        return .None
+    }
+
+    if !julia_blood.tensor.is_valid(gamma) ||
+       !julia_blood.tensor.is_valid(beta) {
+        return .None
+    }
+
+    if gamma.rows != 1 || gamma.cols != features {
+        return .None
+    }
+
+    if beta.rows != 1 || beta.cols != features {
+        return .None
+    }
+
+    .Some(LayerNorm {
+        features: features
+        gamma: gamma
+        beta: beta
+        epsilon: epsilon
+    })
+}
+
+pub fn forward(
+    layer: LayerNorm,
+    input: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor> {
+    if !julia_blood.tensor.is_valid(input) {
+        return .None
+    }
+
+    if input.cols != layer.features || input.rows == 0 {
+        return .None
+    }
+
+    let count = input.rows * input.cols
+    let output = Vec.with_capacity<f32>(count)
+
+    for row in 0u64..input.rows {
+        let sum = 0.0f32
+
+        for col in 0u64..input.cols {
+            sum = sum + input.data[row * input.cols + col]
+        }
+
+        let mean = sum / input.cols.to_f32()
+        let variance_sum = 0.0f32
+
+        for col in 0u64..input.cols {
+            let difference = input.data[row * input.cols + col] - mean
+            variance_sum = variance_sum + difference * difference
+        }
+
+        let variance = variance_sum / input.cols.to_f32()
+        let denominator = std.f32.sqrt(variance + layer.epsilon)
+
+        for col in 0u64..input.cols {
+            let index = row * input.cols + col
+            let normalized =
+                (input.data[index] - mean) / denominator
+
+            let value =
+                normalized * layer.gamma.data[col] +
+                layer.beta.data[col]
+
+            output.push(value)
+        }
+    }
+
+    julia_blood.tensor.new(
+        input.rows,
+        input.cols,
+        move output
+    )
+}

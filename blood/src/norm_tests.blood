@@ -1,0 +1,272 @@
+namespace julia_blood.norm_tests
+
+test "layer norm constructs with valid parameters" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            let layer = julia_blood.norm.new(
+                2u64, g, b, 0.00001f32
+            )
+            assert layer is .Some(_)
+        }
+    }
+}
+
+test "layer norm rejects invalid feature dimensions" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            assert julia_blood.norm.new(
+                3u64, g, b, 0.00001f32
+            ) is .None
+        }
+    }
+}
+
+test "layer norm normalizes a row" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+    let input = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(1u64, 0.0f32)
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    let result = julia_blood.norm.forward(layer, x)
+                    assert result is .Some(_)
+                }
+            }
+        }
+    }
+}
+
+test "layer norm produces zero for constant rows" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+
+    let input_data = Vec.new<f32>()
+    input_data.push(5.0f32)
+    input_data.push(5.0f32)
+
+    let input = julia_blood.tensor.new(
+        1u64, 2u64, move input_data
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    let result = julia_blood.norm.forward(layer, x)
+                    assert result is .Some(_)
+
+                    if result is .Some(output) {
+                        assert julia_blood.tensor.get(
+                            output, 0u64, 0u64
+                        ) == .Some(0.0f32)
+
+                        assert julia_blood.tensor.get(
+                            output, 0u64, 1u64
+                        ) == .Some(0.0f32)
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "layer norm rejects incompatible input dimensions" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+    let input = julia_blood.tensor.new(
+        1u64, 3u64, Vec.filled<f32>(3u64, 1.0f32)
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    assert julia_blood.norm.forward(
+                        layer, x
+                    ) is .None
+                }
+            }
+        }
+    }
+}
+
+test "layer norm produces expected normalized values" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+
+    let input_data = Vec.new<f32>()
+    input_data.push(1.0f32)
+    input_data.push(3.0f32)
+
+    let input = julia_blood.tensor.new(
+        1u64, 2u64, move input_data
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    let result = julia_blood.norm.forward(layer, x)
+
+                    if result is .Some(output) {
+                        let first = julia_blood.tensor.get(
+                            output, 0u64, 0u64
+                        )
+                        let second = julia_blood.tensor.get(
+                            output, 0u64, 1u64
+                        )
+
+                        if first is .Some(a) {
+                            assert a < -0.99f32
+                            assert a > -1.01f32
+                        }
+
+                        if second is .Some(bv) {
+                            assert bv > 0.99f32
+                            assert bv < 1.01f32
+                        }
+                    } else {
+                        assert false
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "layer norm applies gamma and beta" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 2.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 3.0f32)
+    )
+
+    let input_data = Vec.new<f32>()
+    input_data.push(1.0f32)
+    input_data.push(3.0f32)
+
+    let input = julia_blood.tensor.new(
+        1u64, 2u64, move input_data
+    )
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    let result = julia_blood.norm.forward(layer, x)
+
+                    if result is .Some(output) {
+                        let first = julia_blood.tensor.get(
+                            output, 0u64, 0u64
+                        )
+                        let second = julia_blood.tensor.get(
+                            output, 0u64, 1u64
+                        )
+
+                        if first is .Some(a) {
+                            assert a < 1.01f32
+                            assert a > 0.99f32
+                        }
+
+                        if second is .Some(bv) {
+                            assert bv > 4.99f32
+                            assert bv < 5.01f32
+                        }
+                    } else {
+                        assert false
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "layer norm normalizes batch rows independently" {
+    let gamma = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 1.0f32)
+    )
+    let beta = julia_blood.tensor.new(
+        1u64, 2u64, Vec.filled<f32>(2u64, 0.0f32)
+    )
+
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(3.0f32)
+    data.push(10.0f32)
+    data.push(14.0f32)
+
+    let input = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    if gamma is .Some(g) {
+        if beta is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.norm.new(
+                    2u64, g, b, 0.00001f32
+                ) is .Some(layer) {
+                    let result = julia_blood.norm.forward(layer, x)
+
+                    if result is .Some(output) {
+                        let a = julia_blood.tensor.get(output, 0u64, 0u64)
+                        let b = julia_blood.tensor.get(output, 1u64, 0u64)
+
+                        if a is .Some(first) {
+                            if b is .Some(second) {
+                                assert first < -0.99f32
+                                assert first > -1.01f32
+                                assert second < -0.99f32
+                                assert second > -1.01f32
+                            }
+                        }
+                    } else {
+                        assert false
+                    }
+                }
+            }
+        }
+    }
+}

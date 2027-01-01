@@ -1,0 +1,170 @@
+namespace julia_blood.tensor
+
+pub struct Tensor {
+    pub rows: u64
+    pub cols: u64
+    pub data: Vec<f32>
+}
+
+pub fn new(rows: u64, cols: u64, move data: Vec<f32>) -> Option<Tensor> {
+    if rows == 0 || cols == 0 {
+        return .None
+    }
+
+    if rows > std.u64.MAX / cols {
+        return .None
+    }
+
+    if data.len() != rows * cols {
+        return .None
+    }
+
+    .Some(Tensor {
+        rows: rows
+        cols: cols
+        data: data
+    })
+}
+
+pub fn zeros(rows: u64, cols: u64) -> Option<Tensor> {
+    if rows == 0 || cols == 0 {
+        return .None
+    }
+
+    if rows > std.u64.MAX / cols {
+        return .None
+    }
+
+    let count = rows * cols
+    let data = Vec.filled<f32>(count, 0.0f32)
+
+    .Some(Tensor {
+        rows: rows
+        cols: cols
+        data: data
+    })
+}
+
+pub fn element_count(t: Tensor) -> u64 {
+    t.rows * t.cols
+}
+
+pub fn is_valid(t: Tensor) -> bool {
+    t.rows > 0 &&
+    t.cols > 0 &&
+    t.rows <= std.u64.MAX / t.cols &&
+    t.data.len() == t.rows * t.cols
+}
+
+pub fn get(t: Tensor, row: u64, col: u64) -> Option<f32> {
+    if row >= t.rows || col >= t.cols {
+        return .None
+    }
+
+    .Some(t.data[row * t.cols + col])
+}
+
+
+pub fn matmul(
+    a: Tensor,
+    b: Tensor,
+) -> Option<Tensor> needs { blas.Blas } fails { blas.Error } {
+    if !is_valid(a) || !is_valid(b) || a.cols != b.rows {
+        return .None
+    }
+
+    if a.rows > std.u64.MAX / b.cols {
+        return .None
+    }
+
+    let result = zeros(a.rows, b.cols)
+    if result is .None {
+        return .None
+    }
+
+    if result is .Some(output) {
+        blas.Blas.sgemm(
+                .NoTrans,
+                .NoTrans,
+                a.rows,
+                b.cols,
+                a.cols,
+                1.0f32,
+                a.data,
+                a.cols,
+                b.data,
+                b.cols,
+                0.0f32,
+                mut output.data,
+                b.cols,
+            )?
+
+        return .Some(output)
+    }
+
+    .None
+}
+
+
+pub fn add(a: Tensor, b: Tensor) -> Option<Tensor> {
+    if !is_valid(a) || !is_valid(b) ||
+       a.rows != b.rows || a.cols != b.cols {
+        return .None
+    }
+
+    let count = a.rows * a.cols
+    let data = Vec.with_capacity<f32>(count)
+
+    for i in 0u64..count {
+        data.push(a.data[i] + b.data[i])
+    }
+
+    new(a.rows, a.cols, move data)
+}
+
+pub fn multiply(a: Tensor, b: Tensor) -> Option<Tensor> {
+    if !is_valid(a) || !is_valid(b) ||
+       a.rows != b.rows || a.cols != b.cols {
+        return .None
+    }
+
+    let count = a.rows * a.cols
+    let data = Vec.with_capacity<f32>(count)
+
+    for i in 0u64..count {
+        data.push(a.data[i] * b.data[i])
+    }
+
+    new(a.rows, a.cols, move data)
+}
+
+pub fn scale(a: Tensor, scalar: f32) -> Option<Tensor> {
+    if !is_valid(a) {
+        return .None
+    }
+
+    let count = a.rows * a.cols
+    let data = Vec.with_capacity<f32>(count)
+
+    for i in 0u64..count {
+        data.push(a.data[i] * scalar)
+    }
+
+    new(a.rows, a.cols, move data)
+}
+
+pub fn transpose(a: Tensor) -> Option<Tensor> {
+    if !is_valid(a) {
+        return .None
+    }
+
+    let data = Vec.with_capacity<f32>(a.rows * a.cols)
+
+    for col in 0u64..a.cols {
+        for row in 0u64..a.rows {
+            data.push(a.data[row * a.cols + col])
+        }
+    }
+
+    new(a.cols, a.rows, move data)
+}

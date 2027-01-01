@@ -1,0 +1,225 @@
+namespace julia_blood.tensor_tests
+
+test "tensor accepts valid contiguous storage" {
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(2.0f32)
+    data.push(3.0f32)
+    data.push(4.0f32)
+
+    let result = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    assert result.is_some()
+
+    if result is .Some(t) {
+        assert t.rows == 2
+        assert t.cols == 2
+        assert julia_blood.tensor.is_valid(t)
+        assert julia_blood.tensor.element_count(t) == 4
+    }
+}
+
+test "tensor rejects empty dimensions" {
+    let data = Vec.new<f32>()
+    let result = julia_blood.tensor.new(0u64, 2u64, data)
+
+    assert result.is_none()
+}
+
+test "tensor rejects mismatched storage length" {
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(2.0f32)
+
+    let result = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    assert result.is_none()
+}
+
+test "zero tensor initializes every element" {
+    let result = julia_blood.tensor.zeros(2u64, 3u64)
+
+    assert result.is_some()
+
+    if result is .Some(t) {
+        assert t.rows == 2
+        assert t.cols == 3
+        assert t.data.len() == 6
+
+        for value in t.data {
+            assert value == 0.0f32
+        }
+    }
+}
+
+test "tensor retrieves elements by row and column" {
+    let data = Vec.new<f32>()
+    data.push(10.0f32)
+    data.push(20.0f32)
+    data.push(30.0f32)
+    data.push(40.0f32)
+
+    let result = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    if result is .Some(t) {
+        assert julia_blood.tensor.get(t, 0u64, 0u64) == .Some(10.0f32)
+        assert julia_blood.tensor.get(t, 1u64, 1u64) == .Some(40.0f32)
+        assert julia_blood.tensor.get(t, 2u64, 0u64).is_none()
+    } else {
+        assert false
+    }
+}
+
+test "matrix multiplication computes 2x2 product" {
+    let a_values: Vec<f32> = Vec.new<f32>()
+    a_values.push(1.0f32)
+    a_values.push(2.0f32)
+    a_values.push(3.0f32)
+    a_values.push(4.0f32)
+
+    let b_values: Vec<f32> = Vec.new<f32>()
+    b_values.push(5.0f32)
+    b_values.push(6.0f32)
+    b_values.push(7.0f32)
+    b_values.push(8.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 2u64, move a_values)
+    let b = julia_blood.tensor.new(2u64, 2u64, move b_values)
+
+    if a is .Some(left) {
+        if b is .Some(right) {
+            let result = provide { blas.cblas.Sys, blas.cblas.Live } {
+                julia_blood.tensor.matmul(left, right)?
+            }
+            assert result is .Some(_)
+
+            if result is .Some(c) {
+                assert julia_blood.tensor.get(c, 0u64, 0u64) == .Some(19.0f32)
+                assert julia_blood.tensor.get(c, 0u64, 1u64) == .Some(22.0f32)
+                assert julia_blood.tensor.get(c, 1u64, 0u64) == .Some(43.0f32)
+                assert julia_blood.tensor.get(c, 1u64, 1u64) == .Some(50.0f32)
+            }
+        }
+    }
+}
+
+test "matrix multiplication rejects incompatible dimensions" {
+    let a_data: Vec<f32> = Vec.filled<f32>(6u64, 1.0f32)
+    let b_data: Vec<f32> = Vec.filled<f32>(8u64, 1.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 3u64, move a_data)
+    let b = julia_blood.tensor.new(4u64, 2u64, move b_data)
+
+    if a is .Some(left) {
+        if b is .Some(right) {
+            let result = provide { blas.cblas.Sys, blas.cblas.Live } {
+                julia_blood.tensor.matmul(left, right)?
+            }
+            assert result is .None
+        }
+    }
+}
+
+test "tensor addition adds corresponding elements" {
+    let a_data = Vec.new<f32>()
+    a_data.push(1.0f32)
+    a_data.push(2.0f32)
+    a_data.push(3.0f32)
+    a_data.push(4.0f32)
+
+    let b_data = Vec.new<f32>()
+    b_data.push(5.0f32)
+    b_data.push(6.0f32)
+    b_data.push(7.0f32)
+    b_data.push(8.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 2u64, move a_data)
+    let b = julia_blood.tensor.new(2u64, 2u64, move b_data)
+
+    if a is .Some(left) {
+        if b is .Some(right) {
+            let result = julia_blood.tensor.add(left, right)
+            assert result is .Some(_)
+
+            if result is .Some(t) {
+                assert julia_blood.tensor.get(t, 0u64, 0u64) == .Some(6.0f32)
+                assert julia_blood.tensor.get(t, 1u64, 1u64) == .Some(12.0f32)
+            }
+        }
+    }
+}
+
+test "tensor multiplication multiplies corresponding elements" {
+    let a_data = Vec.new<f32>()
+    a_data.push(2.0f32)
+    a_data.push(3.0f32)
+    a_data.push(4.0f32)
+    a_data.push(5.0f32)
+
+    let b_data = Vec.new<f32>()
+    b_data.push(6.0f32)
+    b_data.push(7.0f32)
+    b_data.push(8.0f32)
+    b_data.push(9.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 2u64, move a_data)
+    let b = julia_blood.tensor.new(2u64, 2u64, move b_data)
+
+    if a is .Some(left) {
+        if b is .Some(right) {
+            let result = julia_blood.tensor.multiply(left, right)
+            assert result is .Some(_)
+
+            if result is .Some(t) {
+                assert julia_blood.tensor.get(t, 0u64, 0u64) == .Some(12.0f32)
+                assert julia_blood.tensor.get(t, 1u64, 1u64) == .Some(45.0f32)
+            }
+        }
+    }
+}
+
+test "tensor scaling multiplies every element by scalar" {
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(2.0f32)
+    data.push(3.0f32)
+    data.push(4.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 2u64, move data)
+
+    if a is .Some(t) {
+        let result = julia_blood.tensor.scale(t, 3.0f32)
+        assert result is .Some(_)
+
+        if result is .Some(output) {
+            assert julia_blood.tensor.get(output, 0u64, 0u64) == .Some(3.0f32)
+            assert julia_blood.tensor.get(output, 1u64, 1u64) == .Some(12.0f32)
+        }
+    }
+}
+
+test "tensor transpose swaps rows and columns" {
+    let data = Vec.new<f32>()
+    data.push(1.0f32)
+    data.push(2.0f32)
+    data.push(3.0f32)
+    data.push(4.0f32)
+    data.push(5.0f32)
+    data.push(6.0f32)
+
+    let a = julia_blood.tensor.new(2u64, 3u64, move data)
+
+    if a is .Some(t) {
+        let result = julia_blood.tensor.transpose(t)
+        assert result is .Some(_)
+
+        if result is .Some(output) {
+            assert output.rows == 3
+            assert output.cols == 2
+            assert julia_blood.tensor.get(output, 0u64, 0u64) == .Some(1.0f32)
+            assert julia_blood.tensor.get(output, 0u64, 1u64) == .Some(4.0f32)
+            assert julia_blood.tensor.get(output, 1u64, 0u64) == .Some(2.0f32)
+            assert julia_blood.tensor.get(output, 2u64, 1u64) == .Some(6.0f32)
+        }
+    }
+}

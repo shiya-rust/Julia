@@ -1,0 +1,68 @@
+namespace julia_blood.embedding
+
+pub struct Embedding {
+    pub vocabulary_size: u64
+    pub embedding_dimension: u64
+    pub weights: julia_blood.tensor.Tensor
+}
+
+pub fn new(
+    vocabulary_size: u64,
+    embedding_dimension: u64,
+    move weights: julia_blood.tensor.Tensor,
+) -> Option<Embedding> {
+    if vocabulary_size == 0 || embedding_dimension == 0 {
+        return .None
+    }
+
+    if !julia_blood.tensor.is_valid(weights) {
+        return .None
+    }
+
+    if weights.rows != vocabulary_size ||
+       weights.cols != embedding_dimension {
+        return .None
+    }
+
+    .Some(Embedding {
+        vocabulary_size: vocabulary_size
+        embedding_dimension: embedding_dimension
+        weights: weights
+    })
+}
+
+pub fn forward(
+    layer: Embedding,
+    token_ids: Vec<u64>,
+) -> Option<julia_blood.tensor.Tensor> {
+    if token_ids.is_empty() {
+        return .None
+    }
+
+    let count = token_ids.len() * layer.embedding_dimension
+    let data = Vec.with_capacity<f32>(count)
+
+    for i in 0u64..token_ids.len() {
+        if token_ids.get_cloned(i) is .Some(token_id) {
+            if token_id >= layer.vocabulary_size {
+                return .None
+            }
+
+            for j in 0u64..layer.embedding_dimension {
+                data.push(
+                    layer.weights.data[
+                        token_id * layer.embedding_dimension + j
+                    ]
+                )
+            }
+        } else {
+            return .None
+        }
+    }
+
+    julia_blood.tensor.new(
+        token_ids.len(),
+        layer.embedding_dimension,
+        move data
+    )
+}

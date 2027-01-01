@@ -1,0 +1,81 @@
+namespace julia_blood.embedding_tests
+
+test "embedding constructs with valid dimensions" {
+    let weights = Vec.filled<f32>(12u64, 1.0f32)
+    let tensor = julia_blood.tensor.new(4u64, 3u64, move weights)
+
+    if tensor is .Some(w) {
+        assert julia_blood.embedding.new(4u64, 3u64, w) is .Some(_)
+    }
+}
+
+test "embedding rejects incorrect weight dimensions" {
+    let weights = Vec.filled<f32>(12u64, 1.0f32)
+    let tensor = julia_blood.tensor.new(3u64, 4u64, move weights)
+
+    if tensor is .Some(w) {
+        assert julia_blood.embedding.new(4u64, 3u64, w) is .None
+    }
+}
+
+test "embedding forward selects correct token vectors" {
+    let weights = Vec.new<f32>()
+    weights.push(1.0f32)
+    weights.push(2.0f32)
+    weights.push(3.0f32)
+    weights.push(4.0f32)
+    weights.push(5.0f32)
+    weights.push(6.0f32)
+    weights.push(7.0f32)
+    weights.push(8.0f32)
+    weights.push(9.0f32)
+
+    let ids = Vec.new<u64>()
+    ids.push(2u64)
+    ids.push(0u64)
+
+    let tensor = julia_blood.tensor.new(3u64, 3u64, move weights)
+
+    if tensor is .Some(w) {
+        if julia_blood.embedding.new(3u64, 3u64, w) is .Some(layer) {
+            let result = julia_blood.embedding.forward(layer, ids)
+
+            assert result is .Some(_)
+
+            if result is .Some(output) {
+                assert output.rows == 2u64
+                assert output.cols == 3u64
+                assert julia_blood.tensor.get(output, 0u64, 0u64) == .Some(7.0f32)
+                assert julia_blood.tensor.get(output, 0u64, 2u64) == .Some(9.0f32)
+                assert julia_blood.tensor.get(output, 1u64, 0u64) == .Some(1.0f32)
+            }
+        }
+    }
+}
+
+test "embedding forward rejects out of vocabulary token" {
+    let weights = Vec.filled<f32>(6u64, 1.0f32)
+    let ids = Vec.new<u64>()
+    ids.push(3u64)
+
+    let tensor = julia_blood.tensor.new(2u64, 3u64, move weights)
+
+    if tensor is .Some(w) {
+        if julia_blood.embedding.new(2u64, 3u64, w) is .Some(layer) {
+            assert julia_blood.embedding.forward(layer, ids) is .None
+        }
+    }
+}
+
+test "embedding forward rejects empty token input" {
+    let weights = Vec.filled<f32>(6u64, 1.0f32)
+    let ids = Vec.new<u64>()
+
+    let tensor = julia_blood.tensor.new(2u64, 3u64, move weights)
+
+    if tensor is .Some(w) {
+        if julia_blood.embedding.new(2u64, 3u64, w) is .Some(layer) {
+            assert julia_blood.embedding.forward(layer, ids) is .None
+        }
+    }
+}

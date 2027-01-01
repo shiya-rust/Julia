@@ -24,6 +24,19 @@ pub fn default_config() -> ModelConfig {
     }
 }
 
+pub fn large_config() -> ModelConfig {
+    ModelConfig {
+        name: "Julia-Blood-300M"
+        vocab_size: 32768
+        hidden_size: 1024
+        num_layers: 21
+        num_attention_heads: 16
+        intermediate_size: 4096
+        tie_embeddings: true
+        target_parameters: 300000000
+    }
+}
+
 pub fn is_valid(c: ModelConfig) -> bool {
     c.vocab_size > 0 &&
     c.hidden_size > 0 &&

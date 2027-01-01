@@ -1,5 +1,6 @@
 namespace julia_blood.model
 
+@derive(Copy)
 pub struct ParameterBreakdown {
     pub token_embeddings: u64
     pub attention: u64

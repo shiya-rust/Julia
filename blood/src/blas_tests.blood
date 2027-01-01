@@ -1,0 +1,30 @@
+namespace julia_blood.blas_tests
+
+test "OpenBLAS multiplies two 2x2 matrices correctly" {
+    let a: [f32; 4] = [1.0f32, 2.0f32, 3.0f32, 4.0f32]
+    let b: [f32; 4] = [5.0f32, 6.0f32, 7.0f32, 8.0f32]
+    let c: [f32; 4] = [0.0f32; 4]
+
+    provide { blas.cblas.Sys, blas.cblas.Live } {
+        blas.Blas.sgemm(
+            .NoTrans,
+            .NoTrans,
+            2u64,
+            2u64,
+            2u64,
+            1.0f32,
+            a,
+            2u64,
+            b,
+            2u64,
+            0.0f32,
+            mut c,
+            2u64,
+        )?
+    }
+
+    assert c[0] == 19.0f32
+    assert c[1] == 22.0f32
+    assert c[2] == 43.0f32
+    assert c[3] == 50.0f32
+}

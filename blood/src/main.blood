@@ -1,28 +1,18 @@
 namespace julia_blood.main
 
-fn line(label: str, value: u64) needs { std.sys.Stdio } {
-    let _ = std.sys.Stdio.write_out("${label}: ${value}\n")
-}
+pub fn main() -> u8 needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let small = julia_blood.config.default_config()
+    let large = julia_blood.config.large_config()
 
-pub fn main() -> u8 needs { std.sys.Stdio } {
-    let config = julia_blood.config.default_config()
-    if !julia_blood.model.config_is_supported(config) {
-        let _ = std.sys.Stdio.write_out("Invalid Julia Blood model configuration\n")
+    if !julia_blood.model.config_is_supported(small) ||
+       !julia_blood.model.config_is_supported(large) {
+        std.sys.Stdio.write_out("Invalid Julia model configuration\n")?
         return 1
     }
 
-    let breakdown = julia_blood.model.parameter_breakdown(config)
-    let _ = std.sys.Stdio.write_out("Julia Blood 10M architecture\n")
-    let _ = std.sys.Stdio.write_out("Vocabulary: 32768\n")
-    let _ = std.sys.Stdio.write_out("Hidden size: 256\n")
-    let _ = std.sys.Stdio.write_out("Layers: 2\n")
-    let _ = std.sys.Stdio.write_out("Attention heads: 8\n")
-    let _ = std.sys.Stdio.write_out("Intermediate size: 1024\n")
-    line("Token embeddings", breakdown.token_embeddings)
-    line("Attention", breakdown.attention)
-    line("Feed-forward", breakdown.feed_forward)
-    line("Normalization", breakdown.normalization)
-    line("Output projection", breakdown.output_projection)
-    line("Total parameters", breakdown.total)
+    std.sys.Stdio.write_out("Julia Blood Architecture Report\n")?
+    std.sys.Stdio.write_out("10M model: ${julia_blood.model.parameter_count(small)} parameters\n")?
+    std.sys.Stdio.write_out("300M model: ${julia_blood.model.parameter_count(large)} parameters\n")?
+
     0
 }

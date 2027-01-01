@@ -1,0 +1,152 @@
+namespace julia_blood.linear_tests
+
+test "linear layer constructs with valid dimensions" {
+    let weights = Vec.filled<f32>(6u64, 1.0f32)
+    let bias = Vec.filled<f32>(3u64, 0.0f32)
+
+    let w = julia_blood.tensor.new(2u64, 3u64, move weights)
+    let b = julia_blood.tensor.new(1u64, 3u64, move bias)
+
+    if w is .Some(weight_tensor) {
+        if b is .Some(bias_tensor) {
+            let layer = julia_blood.linear.new(
+                2u64, 3u64, weight_tensor, bias_tensor
+            )
+            assert layer is .Some(_)
+        }
+    }
+}
+
+test "linear layer rejects invalid weight dimensions" {
+    let weights = Vec.filled<f32>(6u64, 1.0f32)
+    let bias = Vec.filled<f32>(3u64, 0.0f32)
+
+    let w = julia_blood.tensor.new(3u64, 2u64, move weights)
+    let b = julia_blood.tensor.new(1u64, 3u64, move bias)
+
+    if w is .Some(weight_tensor) {
+        if b is .Some(bias_tensor) {
+            let layer = julia_blood.linear.new(
+                2u64, 3u64, weight_tensor, bias_tensor
+            )
+            assert layer is .None
+        }
+    }
+}
+
+test "linear forward computes matrix product and bias" {
+    let weight_data = Vec.new<f32>()
+    weight_data.push(3.0f32)
+    weight_data.push(4.0f32)
+    weight_data.push(5.0f32)
+    weight_data.push(6.0f32)
+
+    let bias_data = Vec.new<f32>()
+    bias_data.push(1.0f32)
+    bias_data.push(2.0f32)
+
+    let input_data = Vec.new<f32>()
+    input_data.push(1.0f32)
+    input_data.push(2.0f32)
+
+    let weights = julia_blood.tensor.new(2u64, 2u64, move weight_data)
+    let bias = julia_blood.tensor.new(1u64, 2u64, move bias_data)
+    let input = julia_blood.tensor.new(1u64, 2u64, move input_data)
+
+    if weights is .Some(w) {
+        if bias is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.linear.new(2u64, 2u64, w, b) is .Some(layer) {
+                    let result = provide {
+                        blas.cblas.Sys,
+                        blas.cblas.Live
+                    } {
+                        julia_blood.linear.forward(layer, x)?
+                    }
+
+                    assert result is .Some(_)
+
+                    if result is .Some(output) {
+                        assert julia_blood.tensor.get(output, 0u64, 0u64) == .Some(14.0f32)
+                        assert julia_blood.tensor.get(output, 0u64, 1u64) == .Some(18.0f32)
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "linear forward rejects incompatible input dimensions" {
+    let weights = Vec.filled<f32>(6u64, 1.0f32)
+    let bias = Vec.filled<f32>(3u64, 0.0f32)
+    let input = Vec.filled<f32>(6u64, 1.0f32)
+
+    let w = julia_blood.tensor.new(2u64, 3u64, move weights)
+    let b = julia_blood.tensor.new(1u64, 3u64, move bias)
+    let x = julia_blood.tensor.new(2u64, 3u64, move input)
+
+    if w is .Some(weight_tensor) {
+        if b is .Some(bias_tensor) {
+            if x is .Some(input_tensor) {
+                if julia_blood.linear.new(
+                    2u64, 3u64, weight_tensor, bias_tensor
+                ) is .Some(layer) {
+                    let result = provide {
+                        blas.cblas.Sys,
+                        blas.cblas.Live
+                    } {
+                        julia_blood.linear.forward(layer, input_tensor)?
+                    }
+
+                    assert result is .None
+                }
+            }
+        }
+    }
+}
+
+test "linear forward applies bias to every batch row" {
+    let weight_data = Vec.new<f32>()
+    weight_data.push(3.0f32)
+    weight_data.push(4.0f32)
+    weight_data.push(5.0f32)
+    weight_data.push(6.0f32)
+
+    let bias_data = Vec.new<f32>()
+    bias_data.push(1.0f32)
+    bias_data.push(2.0f32)
+
+    let input_data = Vec.new<f32>()
+    input_data.push(1.0f32)
+    input_data.push(2.0f32)
+    input_data.push(2.0f32)
+    input_data.push(1.0f32)
+
+    let weights = julia_blood.tensor.new(2u64, 2u64, move weight_data)
+    let bias = julia_blood.tensor.new(1u64, 2u64, move bias_data)
+    let input = julia_blood.tensor.new(2u64, 2u64, move input_data)
+
+    if weights is .Some(w) {
+        if bias is .Some(b) {
+            if input is .Some(x) {
+                if julia_blood.linear.new(2u64, 2u64, w, b) is .Some(layer) {
+                    let result = provide {
+                        blas.cblas.Sys,
+                        blas.cblas.Live
+                    } {
+                        julia_blood.linear.forward(layer, x)?
+                    }
+
+                    assert result is .Some(_)
+
+                    if result is .Some(output) {
+                        assert julia_blood.tensor.get(output, 0u64, 0u64) == .Some(14.0f32)
+                        assert julia_blood.tensor.get(output, 0u64, 1u64) == .Some(18.0f32)
+                        assert julia_blood.tensor.get(output, 1u64, 0u64) == .Some(12.0f32)
+                        assert julia_blood.tensor.get(output, 1u64, 1u64) == .Some(16.0f32)
+                    }
+                }
+            }
+        }
+    }
+}

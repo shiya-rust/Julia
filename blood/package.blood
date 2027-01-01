@@ -2,5 +2,6 @@ Package {
     name: "julia_blood"
     version: "0.1.0"
     src: "src"
-    entry: "julia_blood.main"
+    entry: "julia_blood.main.main"
+    deps: [Dep { name: "blas", source: .Blood }, Dep { name: "blas.cblas", source: .Blood, allow_ffi: true }]
 }

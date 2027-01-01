@@ -1,0 +1,79 @@
+namespace julia_blood.linear
+
+pub struct Linear {
+    pub input_features: u64
+    pub output_features: u64
+    pub weights: julia_blood.tensor.Tensor
+    pub bias: julia_blood.tensor.Tensor
+}
+
+pub fn new(
+    input_features: u64,
+    output_features: u64,
+    move weights: julia_blood.tensor.Tensor,
+    move bias: julia_blood.tensor.Tensor,
+) -> Option<Linear> {
+    if input_features == 0 || output_features == 0 {
+        return .None
+    }
+
+    if !julia_blood.tensor.is_valid(weights) ||
+       !julia_blood.tensor.is_valid(bias) {
+        return .None
+    }
+
+    if weights.rows != input_features ||
+       weights.cols != output_features {
+        return .None
+    }
+
+    if bias.rows != 1 || bias.cols != output_features {
+        return .None
+    }
+
+    .Some(Linear {
+        input_features: input_features
+        output_features: output_features
+        weights: weights
+        bias: bias
+    })
+}
+
+pub fn forward(
+    layer: Linear,
+    input: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) {
+        return .None
+    }
+
+    if input.cols != layer.input_features {
+        return .None
+    }
+
+    let product = julia_blood.tensor.matmul(input, layer.weights)?
+
+    if product is .Some(output) {
+        let count = output.rows * output.cols
+        let data = Vec.with_capacity<f32>(count)
+
+        for row in 0u64..output.rows {
+            for col in 0u64..output.cols {
+                data.push(
+                    output.data[row * output.cols + col] +
+                    layer.bias.data[col]
+                )
+            }
+        }
+
+        return julia_blood.tensor.new(
+            output.rows,
+            output.cols,
+            move data
+        )
+    }
+
+    .None
+}
