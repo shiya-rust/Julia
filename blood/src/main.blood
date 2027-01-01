@@ -17,7 +17,6 @@ pub struct JuliaCommand {
 fn execute(command: JuliaCommand) -> u8
 needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
     try {
-     std.sys.IoError, blas.Error, std.Malformed, std.json.Bad } {
         if command.operation == "report" {
             let small = julia_blood.config.default_config()
             let large = julia_blood.config.large_config()
@@ -61,7 +60,6 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
         }
         std.sys.Stdio.write_out("Training failed. Check dataset, checkpoint path, and available memory.\n")?
         1
-    }
     } catch {
         std.sys.IoError { .. } => 1,
         blas.Error { .. } => 1,
