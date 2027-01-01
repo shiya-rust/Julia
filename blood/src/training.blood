@@ -7,6 +7,7 @@ pub struct TrainingState {
     pub step: u64
     pub tokens_seen: u64
     pub best_loss: f32
+    pub base_learning_rate: f32
 }
 
 pub struct TrainingStepResult {
@@ -101,6 +102,7 @@ pub fn new(
         step: 0u64
         tokens_seen: 0u64
         best_loss: 3.402823466e+38f32
+        base_learning_rate: learning_rate
     })
 }
 
@@ -206,6 +208,27 @@ fails { blas.Error } {
     .None
 }
 
+priv fn set_learning_rate(
+    mut state: TrainingState,
+    learning_rate: f32,
+) -> bool {
+    let keys = Vec.with_capacity<str>(state.optimizer_states.len())
+    for key in state.optimizer_states.keys_view() {
+        keys.push(key.clone())
+    }
+    for i in 0u64..keys.len() {
+        let key = keys[i]
+        let current = state.optimizer_states.remove(key)
+        if current is .Some(optimizer_state) {
+            optimizer_state.learning_rate = learning_rate
+            state.optimizer_states.insert(key.clone(), move optimizer_state)
+        } else {
+            return false
+        }
+    }
+    true
+}
+
 pub struct TrainingReport {
     pub state: TrainingState
     pub completed_steps: u64
@@ -229,6 +252,12 @@ fails { blas.Error } {
     let completed = 0u64
     let max_start = dataset.tokens.len() - sequence_length
     for step_index in 0u64..steps {
+        let progress = step_index.to_f32() / steps.to_f32()
+        let learning_rate = state.base_learning_rate * 0.5f32 *
+            (1.0f32 + std.f32.cos(3.141592653589793f32 * progress))
+        if !set_learning_rate(mut state, learning_rate) {
+            return .None
+        }
         let start = state.step % max_start
         let batch = julia_blood.dataset.batch(
             dataset, start, 1u64, sequence_length
