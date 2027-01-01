@@ -25,6 +25,8 @@ pub fn new(
     weight_decay: f32,
 ) -> Option<AdamW> {
     if rows == 0 || cols == 0 ||
+       !std.f32.is_finite(learning_rate) ||
+       !std.f32.is_finite(weight_decay) ||
        learning_rate <= 0.0f32 || weight_decay < 0.0f32 {
         return .None
     }
@@ -78,6 +80,10 @@ pub fn update(
 
     for i in 0u64..count {
         let gradient = gradients.data[i]
+        if !std.f32.is_finite(gradient) ||
+           !std.f32.is_finite(parameters.data[i]) {
+            return .None
+        }
         let m = state.beta1 * state.first_moment.data[i] +
             (1.0f32 - state.beta1) * gradient
         let v = state.beta2 * state.second_moment.data[i] +
