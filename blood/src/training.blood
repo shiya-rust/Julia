@@ -141,12 +141,14 @@ fails { blas.Error } {
     }
 
     let optimizer_states = state.optimizer_states.clone()
-    let logits = julia_blood.model.forward(state.model, token_ids)?
+    let forward_model = state.model.clone()
+    let logits = julia_blood.model.forward(forward_model, token_ids.clone())?
     if logits is .Some(output) {
         let loss = julia_blood.loss.cross_entropy(output, targets)
         if loss is .Some(loss_value) {
+            let backward_model = state.model.clone()
             let gradients = julia_blood.autograd.model_backward(
-                state.model, token_ids, loss_value.gradient
+                backward_model, token_ids, loss_value.gradient
             )?
             if gradients is .Some(model_gradients) {
                 let embedding = apply_optimizer(
