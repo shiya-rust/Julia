@@ -637,7 +637,7 @@ fails { blas.Error } {
                             let block_gradients = Vec.with_capacity<TransformerBlockGradients>(
                                 model.blocks.len()
                             )
-                            let current_gradient = dfinal_norm.input
+                            let current_gradient = dfinal_norm.input.clone()
                             for reverse_index in 0u64..model.blocks.len() {
                                 let index = model.blocks.len() - 1u64 - reverse_index
                                 let block_grad = transformer_backward(
