@@ -51,13 +51,11 @@ test "training step computes gradients and updates every model parameter group" 
 
 test "training checkpoint preserves optimizer state for resume" {
     if tiny_state() is .Some(state) {
-        let saved = provide { std.sys.MemFs } {
-            julia_blood.checkpoint.save_training(
+        let loaded = provide { std.sys.MemFs } {
+            let saved = julia_blood.checkpoint.save_training(
                 "/julia-training-checkpoint.json", state
             )?
-        }
-        assert saved
-        let loaded = provide { std.sys.MemFs } {
+            assert saved
             julia_blood.checkpoint.load_training(
                 "/julia-training-checkpoint.json"
             )?
