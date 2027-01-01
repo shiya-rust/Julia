@@ -1,0 +1,206 @@
+namespace julia_blood.training
+
+pub struct TrainingState {
+    pub model: julia_blood.model.TransformerModel
+    pub optimizer_states: Map<u64, julia_blood.optimizer.AdamW>
+    pub step: u64
+    pub tokens_seen: u64
+    pub best_loss: f32
+}
+
+pub struct TrainingStepResult {
+    pub state: TrainingState
+    pub loss: f32
+}
+
+priv fn register_optimizer(
+    mut states: Map<u64, julia_blood.optimizer.AdamW>,
+    index: u64,
+    parameters: julia_blood.tensor.Tensor,
+    learning_rate: f32,
+    weight_decay: f32,
+) -> bool {
+    let optimizer = julia_blood.optimizer.new(
+        parameters.rows, parameters.cols, learning_rate, weight_decay
+    )
+    if optimizer is .Some(value) {
+        states.insert(index, move value)
+        return true
+    }
+    false
+}
+
+priv fn apply_optimizer(
+    mut states: Map<u64, julia_blood.optimizer.AdamW>,
+    index: u64,
+    parameters: julia_blood.tensor.Tensor,
+    gradients: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor> {
+    let current = states.remove(index)
+    if current is .Some(optimizer_state) {
+        let result = julia_blood.optimizer.update(
+            optimizer_state, parameters, gradients
+        )
+        if result is .Some(updated) {
+            states.insert(index, updated.optimizer)
+            return .Some(updated.parameters)
+        }
+    }
+    .None
+}
+
+pub fn new(
+    model: julia_blood.model.TransformerModel,
+    learning_rate: f32,
+    weight_decay: f32,
+) -> Option<TrainingState> {
+    if learning_rate <= 0.0f32 || weight_decay < 0.0f32 {
+        return .None
+    }
+
+    let states = Map.new<u64, julia_blood.optimizer.AdamW>()
+    if !register_optimizer(
+        mut states, 0u64, model.embedding.weights, learning_rate, weight_decay
+    ) {
+        return .None
+    }
+
+    for index in 0u64..model.blocks.len() {
+        let base = 1u64 + index * 16u64
+        let block = model.blocks[index]
+        if !register_optimizer(mut states, base, block.attention.query.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 1u64, block.attention.query.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 2u64, block.attention.key.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 3u64, block.attention.key.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 4u64, block.attention.value.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 5u64, block.attention.value.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 6u64, block.attention.output.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 7u64, block.attention.output.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 8u64, block.attention_norm.gamma, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 9u64, block.attention_norm.beta, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 10u64, block.feed_forward.first.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 11u64, block.feed_forward.first.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 12u64, block.feed_forward.second.weights, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 13u64, block.feed_forward.second.bias, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 14u64, block.feed_forward_norm.gamma, learning_rate, weight_decay) ||
+           !register_optimizer(mut states, base + 15u64, block.feed_forward_norm.beta, learning_rate, weight_decay) {
+            return .None
+        }
+    }
+
+    let final_base = 1u64 + model.blocks.len() * 16u64
+    if !register_optimizer(mut states, final_base, model.final_norm.gamma, learning_rate, weight_decay) ||
+       !register_optimizer(mut states, final_base + 1u64, model.final_norm.beta, learning_rate, weight_decay) {
+        return .None
+    }
+
+    .Some(TrainingState {
+        model: model
+        optimizer_states: states
+        step: 0u64
+        tokens_seen: 0u64
+        best_loss: 3.402823466e+38f32
+    })
+}
+
+pub fn train_step(
+    mut state: TrainingState,
+    token_ids: Vec<u64>,
+    targets: Vec<u64>,
+) -> Option<TrainingStepResult>
+needs { blas.Blas }
+fails { blas.Error } {
+    if token_ids.is_empty() ||
+       token_ids.len() != targets.len() ||
+       state.step == std.u64.MAX ||
+       token_ids.len() > std.u64.MAX - state.tokens_seen {
+        return .None
+    }
+
+    let logits = julia_blood.model.forward(state.model, token_ids)?
+    if logits is .Some(output) {
+        let loss = julia_blood.loss.cross_entropy(output, targets)
+        if loss is .Some(loss_value) {
+            let gradients = julia_blood.autograd.model_backward(
+                state.model, token_ids, loss_value.gradient
+            )?
+            if gradients is .Some(model_gradients) {
+                let embedding = apply_optimizer(
+                    mut state.optimizer_states,
+                    0u64,
+                    state.model.embedding.weights,
+                    model_gradients.embedding
+                )
+                if embedding is .Some(embedding_weights) {
+                    state.model.embedding.weights = embedding_weights
+                } else {
+                    return .None
+                }
+
+                for reverse_index in 0u64..state.model.blocks.len() {
+                    let block_index = state.model.blocks.len() - 1u64 - reverse_index
+                    let base = 1u64 + block_index * 16u64
+                    let block_grad = model_gradients.blocks_reverse[reverse_index]
+                    let block = state.model.blocks[block_index]
+
+                    let qw = apply_optimizer(mut state.optimizer_states, base, block.attention.query.weights, block_grad.attention.query_weights)
+                    let qb = apply_optimizer(mut state.optimizer_states, base + 1u64, block.attention.query.bias, block_grad.attention.query_bias)
+                    let kw = apply_optimizer(mut state.optimizer_states, base + 2u64, block.attention.key.weights, block_grad.attention.key_weights)
+                    let kb = apply_optimizer(mut state.optimizer_states, base + 3u64, block.attention.key.bias, block_grad.attention.key_bias)
+                    let vw = apply_optimizer(mut state.optimizer_states, base + 4u64, block.attention.value.weights, block_grad.attention.value_weights)
+                    let vb = apply_optimizer(mut state.optimizer_states, base + 5u64, block.attention.value.bias, block_grad.attention.value_bias)
+                    let ow = apply_optimizer(mut state.optimizer_states, base + 6u64, block.attention.output.weights, block_grad.attention.output_weights)
+                    let ob = apply_optimizer(mut state.optimizer_states, base + 7u64, block.attention.output.bias, block_grad.attention.output_bias)
+                    let ang = apply_optimizer(mut state.optimizer_states, base + 8u64, block.attention_norm.gamma, block_grad.attention_norm.gamma)
+                    let anb = apply_optimizer(mut state.optimizer_states, base + 9u64, block.attention_norm.beta, block_grad.attention_norm.beta)
+                    let fw1 = apply_optimizer(mut state.optimizer_states, base + 10u64, block.feed_forward.first.weights, block_grad.feed_forward.first_weights)
+                    let fb1 = apply_optimizer(mut state.optimizer_states, base + 11u64, block.feed_forward.first.bias, block_grad.feed_forward.first_bias)
+                    let fw2 = apply_optimizer(mut state.optimizer_states, base + 12u64, block.feed_forward.second.weights, block_grad.feed_forward.second_weights)
+                    let fb2 = apply_optimizer(mut state.optimizer_states, base + 13u64, block.feed_forward.second.bias, block_grad.feed_forward.second_bias)
+                    let fng = apply_optimizer(mut state.optimizer_states, base + 14u64, block.feed_forward_norm.gamma, block_grad.feed_forward_norm.gamma)
+                    let fnb = apply_optimizer(mut state.optimizer_states, base + 15u64, block.feed_forward_norm.beta, block_grad.feed_forward_norm.beta)
+
+                    if qw is .Some(x) { state.model.blocks[block_index].attention.query.weights = x } else { return .None }
+                    if qb is .Some(x) { state.model.blocks[block_index].attention.query.bias = x } else { return .None }
+                    if kw is .Some(x) { state.model.blocks[block_index].attention.key.weights = x } else { return .None }
+                    if kb is .Some(x) { state.model.blocks[block_index].attention.key.bias = x } else { return .None }
+                    if vw is .Some(x) { state.model.blocks[block_index].attention.value.weights = x } else { return .None }
+                    if vb is .Some(x) { state.model.blocks[block_index].attention.value.bias = x } else { return .None }
+                    if ow is .Some(x) { state.model.blocks[block_index].attention.output.weights = x } else { return .None }
+                    if ob is .Some(x) { state.model.blocks[block_index].attention.output.bias = x } else { return .None }
+                    if ang is .Some(x) { state.model.blocks[block_index].attention_norm.gamma = x } else { return .None }
+                    if anb is .Some(x) { state.model.blocks[block_index].attention_norm.beta = x } else { return .None }
+                    if fw1 is .Some(x) { state.model.blocks[block_index].feed_forward.first.weights = x } else { return .None }
+                    if fb1 is .Some(x) { state.model.blocks[block_index].feed_forward.first.bias = x } else { return .None }
+                    if fw2 is .Some(x) { state.model.blocks[block_index].feed_forward.second.weights = x } else { return .None }
+                    if fb2 is .Some(x) { state.model.blocks[block_index].feed_forward.second.bias = x } else { return .None }
+                    if fng is .Some(x) { state.model.blocks[block_index].feed_forward_norm.gamma = x } else { return .None }
+                    if fnb is .Some(x) { state.model.blocks[block_index].feed_forward_norm.beta = x } else { return .None }
+                }
+
+                let final_base = 1u64 + state.model.blocks.len() * 16u64
+                let final_gamma = apply_optimizer(mut state.optimizer_states, final_base, state.model.final_norm.gamma, model_gradients.final_norm.gamma)
+                let final_beta = apply_optimizer(mut state.optimizer_states, final_base + 1u64, state.model.final_norm.beta, model_gradients.final_norm.beta)
+                if final_gamma is .Some(g) {
+                    state.model.final_norm.gamma = g
+                } else {
+                    return .None
+                }
+                if final_beta is .Some(b) {
+                    state.model.final_norm.beta = b
+                } else {
+                    return .None
+                }
+
+                state.step = state.step + 1u64
+                state.tokens_seen = state.tokens_seen + token_ids.len()
+                state.best_loss = std.f32.min(state.best_loss, loss_value.mean)
+                return .Some(TrainingStepResult {
+                    state: state
+                    loss: loss_value.mean
+                })
+            }
+        }
+    }
+    .None
+}
