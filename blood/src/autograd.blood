@@ -71,3 +71,164 @@ pub fn linear_backward(
     }
     .None
 }
+
+pub struct LayerNormGradients {
+    pub input: julia_blood.tensor.Tensor
+    pub gamma: julia_blood.tensor.Tensor
+    pub beta: julia_blood.tensor.Tensor
+}
+
+pub fn layer_norm_backward(
+    layer: julia_blood.norm.LayerNorm,
+    input: julia_blood.tensor.Tensor,
+    output_gradient: julia_blood.tensor.Tensor,
+) -> Option<LayerNormGradients> {
+    if !julia_blood.tensor.is_valid(input) ||
+       !julia_blood.tensor.is_valid(output_gradient) ||
+       input.cols != layer.features ||
+       output_gradient.rows != input.rows ||
+       output_gradient.cols != input.cols {
+        return .None
+    }
+
+    let input_gradient = Vec.with_capacity<f32>(input.rows * input.cols)
+    let gamma_gradient = Vec.filled<f32>(layer.features, 0.0f32)
+    let beta_gradient = Vec.filled<f32>(layer.features, 0.0f32)
+
+    for row in 0u64..input.rows {
+        let sum = 0.0f32
+        for col in 0u64..input.cols {
+            sum = sum + input.data[row * input.cols + col]
+        }
+        let mean = sum / input.cols.to_f32()
+        let variance_sum = 0.0f32
+        for col in 0u64..input.cols {
+            let delta = input.data[row * input.cols + col] - mean
+            variance_sum = variance_sum + delta * delta
+        }
+        let variance = variance_sum / input.cols.to_f32()
+        let inverse_std = 1.0f32 / std.f32.sqrt(variance + layer.epsilon)
+
+        let sum_gradient = 0.0f32
+        let sum_gradient_normalized = 0.0f32
+        for col in 0u64..input.cols {
+            let index = row * input.cols + col
+            let normalized = (input.data[index] - mean) * inverse_std
+            let grad = output_gradient.data[index]
+            let scaled_grad = grad * layer.gamma.data[col]
+            sum_gradient = sum_gradient + scaled_grad
+            sum_gradient_normalized =
+                sum_gradient_normalized + scaled_grad * normalized
+            gamma_gradient[col] = gamma_gradient[col] + grad * normalized
+            beta_gradient[col] = beta_gradient[col] + grad
+        }
+
+        let width = input.cols.to_f32()
+        for col in 0u64..input.cols {
+            let index = row * input.cols + col
+            let normalized = (input.data[index] - mean) * inverse_std
+            let scaled_grad = output_gradient.data[index] * layer.gamma.data[col]
+            let dx = inverse_std / width *
+                (width * scaled_grad - sum_gradient -
+                 normalized * sum_gradient_normalized)
+            input_gradient.push(dx)
+        }
+    }
+
+    let dx = julia_blood.tensor.new(
+        input.rows, input.cols, move input_gradient
+    )
+    let dg = julia_blood.tensor.new(
+        1u64, layer.features, move gamma_gradient
+    )
+    let db = julia_blood.tensor.new(
+        1u64, layer.features, move beta_gradient
+    )
+    if dx is .Some(x) {
+        if dg is .Some(g) {
+            if db is .Some(b) {
+                return .Some(LayerNormGradients {
+                    input: x
+                    gamma: g
+                    beta: b
+                })
+            }
+        }
+    }
+    .None
+}
+
+pub struct FeedForwardGradients {
+    pub input: julia_blood.tensor.Tensor
+    pub first_weights: julia_blood.tensor.Tensor
+    pub first_bias: julia_blood.tensor.Tensor
+    pub second_weights: julia_blood.tensor.Tensor
+    pub second_bias: julia_blood.tensor.Tensor
+}
+
+pub fn feed_forward_backward(
+    layer: julia_blood.feed_forward.FeedForward,
+    input: julia_blood.tensor.Tensor,
+    output_gradient: julia_blood.tensor.Tensor,
+) -> Option<FeedForwardGradients>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) ||
+       !julia_blood.tensor.is_valid(output_gradient) ||
+       input.cols != layer.input_features ||
+       output_gradient.rows != input.rows ||
+       output_gradient.cols != layer.input_features {
+        return .None
+    }
+
+    let first_result = julia_blood.linear.forward(layer.first, input)?
+    if first_result is .Some(pre_activation) {
+        let activated_data = Vec.with_capacity<f32>(
+            pre_activation.rows * pre_activation.cols
+        )
+        for i in 0u64..(pre_activation.rows * pre_activation.cols) {
+            let value = pre_activation.data[i]
+            activated_data.push(if value > 0.0f32 { value } else { 0.0f32 })
+        }
+        let activated = julia_blood.tensor.new(
+            pre_activation.rows, pre_activation.cols, move activated_data
+        )
+        if activated is .Some(hidden) {
+            let second_gradients = linear_backward(
+                layer.second, hidden, output_gradient
+            )
+            if second_gradients is .Some(second) {
+                let hidden_gradient_data = Vec.with_capacity<f32>(
+                    second.input.rows * second.input.cols
+                )
+                for i in 0u64..(second.input.rows * second.input.cols) {
+                    let grad = second.input.data[i]
+                    let gate = pre_activation.data[i]
+                    hidden_gradient_data.push(
+                        if gate > 0.0f32 { grad } else { 0.0f32 }
+                    )
+                }
+                let hidden_gradient = julia_blood.tensor.new(
+                    pre_activation.rows,
+                    pre_activation.cols,
+                    move hidden_gradient_data
+                )
+                if hidden_gradient is .Some(dhidden) {
+                    let first_gradients = linear_backward(
+                        layer.first, input, dhidden
+                    )
+                    if first_gradients is .Some(first) {
+                        return .Some(FeedForwardGradients {
+                            input: first.input
+                            first_weights: first.weights
+                            first_bias: first.bias
+                            second_weights: second.weights
+                            second_bias: second.bias
+                        })
+                    }
+                }
+            }
+        }
+    }
+    .None
+}
