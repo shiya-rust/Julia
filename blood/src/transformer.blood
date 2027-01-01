@@ -1,6 +1,7 @@
 namespace julia_blood.transformer
 
 // Pre-normalized transformer block with residual connections.
+@derive(std.Json)
 pub struct TransformerBlock {
     pub hidden_features: u64
     pub attention: julia_blood.attention.Attention
