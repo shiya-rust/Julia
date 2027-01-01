@@ -617,92 +617,80 @@ fails { blas.Error } {
 
         let final_hidden_copy = copy_tensor(hidden)
         if final_hidden_copy is .Some(final_hidden) {
-            let final_norm_grad = layer_norm_backward(
-                model.final_norm,
-                final_hidden,
+            let output_hidden_gradient = julia_blood.tensor.matmul(
+                logits_gradient,
+                model.embedding.weights
+            )?
+            let logits_transposed = julia_blood.tensor.transpose(
                 logits_gradient
             )
-            // The output projection is tied to the token embedding matrix.
-            let embedding_transpose = julia_blood.tensor.transpose(
-                model.embedding.weights
-            )
-            if embedding_transpose is .Some(embedding_weights_transposed) {
-                let hidden_gradient_result = julia_blood.tensor.matmul(
-                    logits_gradient,
-                    model.embedding.weights
-                )?
-                let logits_transposed = julia_blood.tensor.transpose(
-                    logits_gradient
-                )
-                if hidden_gradient_result is .Some(output_hidden_gradient) {
-                    if logits_transposed is .Some(dlogits_transposed) {
-                        let output_embedding_gradient = julia_blood.tensor.matmul(
-                            dlogits_transposed,
-                            final_hidden
-                        )?
-                        if output_embedding_gradient is .Some(output_embedding_grad) {
-                            if final_norm_grad is .Some(dfinal_norm) {
-                                let hidden_gradient = julia_blood.tensor.matmul(
-                                    logits_gradient,
-                                    model.embedding.weights
+            if output_hidden_gradient is .Some(dfinal_hidden) {
+                if logits_transposed is .Some(dlogits_transposed) {
+                    let output_embedding_gradient = julia_blood.tensor.matmul(
+                        dlogits_transposed,
+                        final_hidden
+                    )?
+                    if output_embedding_gradient is .Some(output_embedding_grad) {
+                        let final_norm_grad = layer_norm_backward(
+                            model.final_norm,
+                            final_hidden,
+                            dfinal_hidden
+                        )
+                        if final_norm_grad is .Some(dfinal_norm) {
+                            let block_gradients = Vec.with_capacity<TransformerBlockGradients>(
+                                model.blocks.len()
+                            )
+                            let current_gradient = dfinal_norm.input
+                            for reverse_index in 0u64..model.blocks.len() {
+                                let index = model.blocks.len() - 1u64 - reverse_index
+                                let block_grad = transformer_backward(
+                                    model.blocks[index],
+                                    states[index],
+                                    current_gradient
                                 )?
-                                if hidden_gradient is .Some(dhidden_after_norm) {
-                                    let block_gradients = Vec.with_capacity<TransformerBlockGradients>(
-                                        model.blocks.len()
-                                    )
-                                    let d_hidden = dfinal_norm.input
-                                    let current_gradient = d_hidden
-                                    for reverse_index in 0u64..model.blocks.len() {
-                                        let index = model.blocks.len() - 1u64 - reverse_index
-                                        let block_grad = transformer_backward(
-                                            model.blocks[index],
-                                            states[index],
-                                            current_gradient
-                                        )?
-                                        if block_grad is .Some(gradient) {
-                                            current_gradient = gradient.input
-                                            block_gradients.push(move gradient)
-                                        } else {
-                                            return .None
-                                        }
-                                    }
-
-                                    let embedding_data = Vec.with_capacity<f32>(
-                                        model.vocabulary_size * model.hidden_size
-                                    )
-                                    for i in 0u64..(model.vocabulary_size * model.hidden_size) {
-                                        embedding_data.push(
-                                            output_embedding_grad.data[i]
-                                        )
-                                    }
-                                    for position in 0u64..token_ids.len() {
-                                        if token_ids.get_cloned(position) is .Some(token) {
-                                            for feature in 0u64..model.hidden_size {
-                                                let at = token * model.hidden_size + feature
-                                                embedding_data[at] =
-                                                    embedding_data[at] +
-                                                    current_gradient.data[
-                                                        position * model.hidden_size + feature
-                                                    ]
-                                            }
-                                        } else {
-                                            return .None
-                                        }
-                                    }
-
-                                    let embedding_gradient = julia_blood.tensor.new(
-                                        model.vocabulary_size,
-                                        model.hidden_size,
-                                        move embedding_data
-                                    )
-                                    if embedding_gradient is .Some(embedding_grad) {
-                                        return .Some(ModelGradients {
-                                            embedding: embedding_grad
-                                            blocks_reverse: block_gradients
-                                            final_norm: dfinal_norm
-                                        })
-                                    }
+                                if block_grad is .Some(gradient) {
+                                    current_gradient = gradient.input
+                                    block_gradients.push(move gradient)
+                                } else {
+                                    return .None
                                 }
+                            }
+
+                            let embedding_data = Vec.with_capacity<f32>(
+                                model.vocabulary_size * model.hidden_size
+                            )
+                            for i in 0u64..(model.vocabulary_size * model.hidden_size) {
+                                embedding_data.push(output_embedding_grad.data[i])
+                            }
+                            for position in 0u64..token_ids.len() {
+                                if token_ids.get_cloned(position) is .Some(token) {
+                                    if token >= model.vocabulary_size {
+                                        return .None
+                                    }
+                                    for feature in 0u64..model.hidden_size {
+                                        let at = token * model.hidden_size + feature
+                                        embedding_data[at] =
+                                            embedding_data[at] +
+                                            current_gradient.data[
+                                                position * model.hidden_size + feature
+                                            ]
+                                    }
+                                } else {
+                                    return .None
+                                }
+                            }
+
+                            let embedding_gradient = julia_blood.tensor.new(
+                                model.vocabulary_size,
+                                model.hidden_size,
+                                move embedding_data
+                            )
+                            if embedding_gradient is .Some(embedding_grad) {
+                                return .Some(ModelGradients {
+                                    embedding: embedding_grad
+                                    blocks_reverse: block_gradients
+                                    final_norm: dfinal_norm
+                                })
                             }
                         }
                     }
