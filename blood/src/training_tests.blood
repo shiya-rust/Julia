@@ -36,7 +36,7 @@ test "training step computes gradients and updates every model parameter group" 
             blas.cblas.Sys,
             blas.cblas.Live
         } {
-            julia_blood.training.train_step(state, inputs, targets)?
+            julia_blood.training.train_step(mut state, inputs, targets)?
         }
         assert result is .Some(_)
         if result is .Some(updated) {
