@@ -1,5 +1,6 @@
 namespace julia_blood.optimizer
 
+@derive(std.Json)
 pub struct AdamW {
     pub learning_rate: f32
     pub beta1: f32
@@ -11,6 +12,7 @@ pub struct AdamW {
     pub second_moment: julia_blood.tensor.Tensor
 }
 
+@derive(std.Json)
 pub struct AdamWResult {
     pub parameters: julia_blood.tensor.Tensor
     pub optimizer: AdamW
