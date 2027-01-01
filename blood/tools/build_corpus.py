@@ -251,7 +251,7 @@ def main() -> int:
         print("Corpus incomplete: English and Filipino training records are both required.", file=sys.stderr)
         return 3
     if not totals[("train", "taglish")]:
-        print("No Taglish records collected. Re-run with --include-tagasenti if its BY-SA terms are acceptable.", file=sys.stderr)
+        print("No Taglish records collected from FiReCS; inspect the dataset load error or schema.", file=sys.stderr)
         return 4
     return 0
 
