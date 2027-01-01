@@ -1,0 +1,31 @@
+namespace julia_blood.checkpoint
+
+@derive(std.Json)
+pub struct Checkpoint {
+    pub format_version: u64
+    pub step: u64
+    pub tokens_seen: u64
+    pub best_loss: f32
+    pub model: julia_blood.model.TransformerModel
+}
+
+pub fn save(path: str, checkpoint: Checkpoint)
+needs { std.sys.Fs }
+fails { std.sys.IoError, std.json.Bad } {
+    if checkpoint.format_version != 1u64 {
+        return
+    }
+    let encoded = std.json.encode<Checkpoint>(checkpoint)
+    std.sys.Fs.write(path, std.bytes.of_str(encoded))?
+}
+
+pub fn load(path: str) -> Checkpoint
+needs { std.sys.Fs }
+fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let encoded = std.sys.Fs.read_text(path)?
+    let checkpoint = std.json.decode<Checkpoint>(encoded)?
+    if checkpoint.format_version != 1u64 {
+        fail std.json.Bad
+    }
+    checkpoint
+}
