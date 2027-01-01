@@ -199,3 +199,105 @@ test "training reduces fixed batch loss after 100 updates" {
         assert false
     }
 }
+
+
+test "training checkpoint resume matches uninterrupted training" {
+    if tiny_state() is .Some(continuous_start) {
+        if tiny_state() is .Some(split_start) {
+            let inputs = Vec.new<u64>()
+            inputs.push(2u64)
+            inputs.push(3u64)
+            inputs.push(4u64)
+            let targets = Vec.new<u64>()
+            targets.push(3u64)
+            targets.push(4u64)
+            targets.push(5u64)
+
+            provide {
+                blas.cblas.Sys,
+                blas.cblas.Live,
+                std.sys.MemFs
+            } {
+                let continuous = continuous_start
+                for _ in 0u64..4u64 {
+                    let result = julia_blood.training.train_step(
+                        continuous, inputs.clone(), targets.clone()
+                    )?
+                    if result is .Some(updated) {
+                        continuous = updated.state
+                    } else {
+                        assert false
+                    }
+                }
+
+                let interrupted = split_start
+                for _ in 0u64..2u64 {
+                    let result = julia_blood.training.train_step(
+                        interrupted, inputs.clone(), targets.clone()
+                    )?
+                    if result is .Some(updated) {
+                        interrupted = updated.state
+                    } else {
+                        assert false
+                    }
+                }
+
+                assert julia_blood.checkpoint.save_training(
+                    "/julia-resume-equivalence.json", interrupted
+                )?
+                let restored = julia_blood.checkpoint.load_training(
+                    "/julia-resume-equivalence.json"
+                )?
+                assert restored.format_version == 1u64
+
+                let resumed = restored.state
+                for _ in 0u64..2u64 {
+                    let result = julia_blood.training.train_step(
+                        resumed, inputs.clone(), targets.clone()
+                    )?
+                    if result is .Some(updated) {
+                        resumed = updated.state
+                    } else {
+                        assert false
+                    }
+                }
+
+                assert continuous.step == 4u64
+                assert resumed.step == continuous.step
+                assert resumed.tokens_seen == continuous.tokens_seen
+                assert resumed.model.embedding.weights.data.len() ==
+                    continuous.model.embedding.weights.data.len()
+                for i in 0u64..continuous.model.embedding.weights.data.len() {
+                    assert resumed.model.embedding.weights.data[i] ==
+                        continuous.model.embedding.weights.data[i]
+                }
+
+                let resumed_states = resumed.optimizer_states.clone()
+                let continuous_states = continuous.optimizer_states.clone()
+                assert resumed_states.len() == 19u64
+                for i in 0u64..19u64 {
+                    let key = std.text.show(i)
+                    let r = resumed_states.remove(key.clone())
+                    let c = continuous_states.remove(key)
+                    assert r is .Some(_)
+                    assert c is .Some(_)
+                    if r is .Some(ro) {
+                        if c is .Some(co) {
+                            assert ro.step == co.step
+                            for j in 0u64..ro.first_moment.data.len() {
+                                assert ro.first_moment.data[j] ==
+                                    co.first_moment.data[j]
+                                assert ro.second_moment.data[j] ==
+                                    co.second_moment.data[j]
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            assert false
+        }
+    } else {
+        assert false
+    }
+}
