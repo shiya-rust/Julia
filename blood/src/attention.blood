@@ -2,6 +2,7 @@ namespace julia_blood.attention
 
 // Causal multi-head self-attention for one sequence.
 // Tensors use row-major [sequence, hidden_features] storage.
+@derive(std.Json)
 pub struct Attention {
     pub hidden_features: u64
     pub heads: u64
