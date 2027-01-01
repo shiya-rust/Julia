@@ -228,7 +228,7 @@ fails { blas.Error } {
     let completed = 0u64
     let max_start = dataset.tokens.len() - sequence_length
     for step_index in 0u64..steps {
-        let start = (state.step + step_index) % max_start
+        let start = state.step % max_start
         let batch = julia_blood.dataset.batch(
             dataset, start, 1u64, sequence_length
         )
@@ -255,4 +255,15 @@ fails { blas.Error } {
         completed_steps: completed
         last_loss: last_loss
     })
+}
+
+pub fn load_dataset(
+    path: str,
+    vocabulary_size: u64,
+) -> Option<julia_blood.dataset.Dataset>
+needs { std.sys.Fs }
+fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read(path)?
+    let tokens = julia_blood.tokenizer.encode_bytes(bytes, true)
+    julia_blood.dataset.new(move tokens, vocabulary_size)
 }
