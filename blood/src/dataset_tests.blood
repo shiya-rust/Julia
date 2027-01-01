@@ -1,0 +1,67 @@
+namespace julia_blood.dataset_tests
+
+fn sample_tokens() -> Vec<u64> {
+    let tokens = Vec.new<u64>()
+    tokens.push(2u64)
+    tokens.push(3u64)
+    tokens.push(4u64)
+    tokens.push(5u64)
+    tokens.push(6u64)
+    tokens
+}
+
+test "dataset rejects invalid vocabulary and token values" {
+    assert julia_blood.dataset.new(sample_tokens(), 0u64) is .None
+
+    let too_short = Vec.new<u64>()
+    too_short.push(1u64)
+    assert julia_blood.dataset.new(too_short, 8u64) is .None
+
+    let invalid_token = Vec.new<u64>()
+    invalid_token.push(2u64)
+    invalid_token.push(8u64)
+    assert julia_blood.dataset.new(invalid_token, 8u64) is .None
+}
+
+test "dataset accepts valid tokens within its vocabulary" {
+    let dataset = julia_blood.dataset.new(sample_tokens(), 8u64)
+    assert dataset is .Some(_)
+    if dataset is .Some(value) {
+        assert value.vocabulary_size == 8u64
+        assert value.tokens.len() == 5u64
+    }
+}
+
+test "dataset batch returns contiguous next-token pairs" {
+    let dataset = julia_blood.dataset.new(sample_tokens(), 8u64)
+    assert dataset is .Some(_)
+    if dataset is .Some(value) {
+        let batch = julia_blood.dataset.batch(value, 0u64, 2u64, 2u64)
+        assert batch is .Some(_)
+        if batch is .Some(result) {
+            assert result.batch_size == 2u64
+            assert result.sequence_length == 2u64
+            assert result.inputs.len() == 4u64
+            assert result.targets.len() == 4u64
+            assert result.inputs[0] == 2u64
+            assert result.inputs[1] == 3u64
+            assert result.inputs[2] == 4u64
+            assert result.inputs[3] == 5u64
+            assert result.targets[0] == 3u64
+            assert result.targets[1] == 4u64
+            assert result.targets[2] == 5u64
+            assert result.targets[3] == 6u64
+        }
+    }
+}
+
+test "dataset batch rejects invalid sizes and end overflow" {
+    let dataset = julia_blood.dataset.new(sample_tokens(), 8u64)
+    assert dataset is .Some(_)
+    if dataset is .Some(value) {
+        assert julia_blood.dataset.batch(value.clone(), 0u64, 0u64, 2u64) is .None
+        assert julia_blood.dataset.batch(value.clone(), 0u64, 2u64, 0u64) is .None
+        assert julia_blood.dataset.batch(value.clone(), 4u64, 1u64, 1u64) is .None
+        assert julia_blood.dataset.batch(value, 1u64, 2u64, 2u64) is .None
+    }
+}
