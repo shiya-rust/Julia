@@ -140,6 +140,7 @@ fails { blas.Error } {
         return .None
     }
 
+    let optimizer_states = state.optimizer_states.clone()
     let logits = julia_blood.model.forward(state.model, token_ids)?
     if logits is .Some(output) {
         let loss = julia_blood.loss.cross_entropy(output, targets)
@@ -149,7 +150,7 @@ fails { blas.Error } {
             )?
             if gradients is .Some(model_gradients) {
                 let embedding = apply_optimizer(
-                    mut state.optimizer_states,
+                    mut optimizer_states,
                     0u64,
                     state.model.embedding.weights,
                     model_gradients.embedding
@@ -166,22 +167,22 @@ fails { blas.Error } {
                     let block_grad = model_gradients.blocks_reverse[reverse_index]
                     let block = state.model.blocks[block_index]
 
-                    let qw = apply_optimizer(mut state.optimizer_states, base, block.attention.query.weights, block_grad.attention.query_weights)
-                    let qb = apply_optimizer(mut state.optimizer_states, base + 1u64, block.attention.query.bias, block_grad.attention.query_bias)
-                    let kw = apply_optimizer(mut state.optimizer_states, base + 2u64, block.attention.key.weights, block_grad.attention.key_weights)
-                    let kb = apply_optimizer(mut state.optimizer_states, base + 3u64, block.attention.key.bias, block_grad.attention.key_bias)
-                    let vw = apply_optimizer(mut state.optimizer_states, base + 4u64, block.attention.value.weights, block_grad.attention.value_weights)
-                    let vb = apply_optimizer(mut state.optimizer_states, base + 5u64, block.attention.value.bias, block_grad.attention.value_bias)
-                    let ow = apply_optimizer(mut state.optimizer_states, base + 6u64, block.attention.output.weights, block_grad.attention.output_weights)
-                    let ob = apply_optimizer(mut state.optimizer_states, base + 7u64, block.attention.output.bias, block_grad.attention.output_bias)
-                    let ang = apply_optimizer(mut state.optimizer_states, base + 8u64, block.attention_norm.gamma, block_grad.attention_norm.gamma)
-                    let anb = apply_optimizer(mut state.optimizer_states, base + 9u64, block.attention_norm.beta, block_grad.attention_norm.beta)
-                    let fw1 = apply_optimizer(mut state.optimizer_states, base + 10u64, block.feed_forward.first.weights, block_grad.feed_forward.first_weights)
-                    let fb1 = apply_optimizer(mut state.optimizer_states, base + 11u64, block.feed_forward.first.bias, block_grad.feed_forward.first_bias)
-                    let fw2 = apply_optimizer(mut state.optimizer_states, base + 12u64, block.feed_forward.second.weights, block_grad.feed_forward.second_weights)
-                    let fb2 = apply_optimizer(mut state.optimizer_states, base + 13u64, block.feed_forward.second.bias, block_grad.feed_forward.second_bias)
-                    let fng = apply_optimizer(mut state.optimizer_states, base + 14u64, block.feed_forward_norm.gamma, block_grad.feed_forward_norm.gamma)
-                    let fnb = apply_optimizer(mut state.optimizer_states, base + 15u64, block.feed_forward_norm.beta, block_grad.feed_forward_norm.beta)
+                    let qw = apply_optimizer(mut optimizer_states, base, block.attention.query.weights, block_grad.attention.query_weights)
+                    let qb = apply_optimizer(mut optimizer_states, base + 1u64, block.attention.query.bias, block_grad.attention.query_bias)
+                    let kw = apply_optimizer(mut optimizer_states, base + 2u64, block.attention.key.weights, block_grad.attention.key_weights)
+                    let kb = apply_optimizer(mut optimizer_states, base + 3u64, block.attention.key.bias, block_grad.attention.key_bias)
+                    let vw = apply_optimizer(mut optimizer_states, base + 4u64, block.attention.value.weights, block_grad.attention.value_weights)
+                    let vb = apply_optimizer(mut optimizer_states, base + 5u64, block.attention.value.bias, block_grad.attention.value_bias)
+                    let ow = apply_optimizer(mut optimizer_states, base + 6u64, block.attention.output.weights, block_grad.attention.output_weights)
+                    let ob = apply_optimizer(mut optimizer_states, base + 7u64, block.attention.output.bias, block_grad.attention.output_bias)
+                    let ang = apply_optimizer(mut optimizer_states, base + 8u64, block.attention_norm.gamma, block_grad.attention_norm.gamma)
+                    let anb = apply_optimizer(mut optimizer_states, base + 9u64, block.attention_norm.beta, block_grad.attention_norm.beta)
+                    let fw1 = apply_optimizer(mut optimizer_states, base + 10u64, block.feed_forward.first.weights, block_grad.feed_forward.first_weights)
+                    let fb1 = apply_optimizer(mut optimizer_states, base + 11u64, block.feed_forward.first.bias, block_grad.feed_forward.first_bias)
+                    let fw2 = apply_optimizer(mut optimizer_states, base + 12u64, block.feed_forward.second.weights, block_grad.feed_forward.second_weights)
+                    let fb2 = apply_optimizer(mut optimizer_states, base + 13u64, block.feed_forward.second.bias, block_grad.feed_forward.second_bias)
+                    let fng = apply_optimizer(mut optimizer_states, base + 14u64, block.feed_forward_norm.gamma, block_grad.feed_forward_norm.gamma)
+                    let fnb = apply_optimizer(mut optimizer_states, base + 15u64, block.feed_forward_norm.beta, block_grad.feed_forward_norm.beta)
 
                     if qw is .Some(x) { state.model.blocks[block_index].attention.query.weights = x } else { return .None }
                     if qb is .Some(x) { state.model.blocks[block_index].attention.query.bias = x } else { return .None }
@@ -202,8 +203,8 @@ fails { blas.Error } {
                 }
 
                 let final_base = 1u64 + state.model.blocks.len() * 16u64
-                let final_gamma = apply_optimizer(mut state.optimizer_states, final_base, state.model.final_norm.gamma, model_gradients.final_norm.gamma)
-                let final_beta = apply_optimizer(mut state.optimizer_states, final_base + 1u64, state.model.final_norm.beta, model_gradients.final_norm.beta)
+                let final_gamma = apply_optimizer(mut optimizer_states, final_base, state.model.final_norm.gamma, model_gradients.final_norm.gamma)
+                let final_beta = apply_optimizer(mut optimizer_states, final_base + 1u64, state.model.final_norm.beta, model_gradients.final_norm.beta)
                 if final_gamma is .Some(g) {
                     state.model.final_norm.gamma = g
                 } else {
@@ -215,6 +216,7 @@ fails { blas.Error } {
                     return .None
                 }
 
+                state.optimizer_states = optimizer_states
                 state.step = state.step + 1u64
                 state.tokens_seen = state.tokens_seen + token_ids.len()
                 state.best_loss = std.f32.min(state.best_loss, loss_value.mean)
