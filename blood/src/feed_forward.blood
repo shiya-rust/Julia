@@ -1,0 +1,65 @@
+namespace julia_blood.feed_forward
+
+// Two-layer position-wise feed-forward network with ReLU activation.
+pub struct FeedForward {
+    pub input_features: u64
+    pub intermediate_features: u64
+    pub first: julia_blood.linear.Linear
+    pub second: julia_blood.linear.Linear
+}
+
+pub fn new(
+    input_features: u64,
+    intermediate_features: u64,
+    move first: julia_blood.linear.Linear,
+    move second: julia_blood.linear.Linear,
+) -> Option<FeedForward> {
+    if input_features == 0 || intermediate_features == 0 {
+        return .None
+    }
+    if first.input_features != input_features ||
+       first.output_features != intermediate_features ||
+       second.input_features != intermediate_features ||
+       second.output_features != input_features {
+        return .None
+    }
+    .Some(FeedForward {
+        input_features: input_features
+        intermediate_features: intermediate_features
+        first: first
+        second: second
+    })
+}
+
+pub fn forward(
+    layer: FeedForward,
+    input: julia_blood.tensor.Tensor,
+) -> Option<julia_blood.tensor.Tensor>
+needs { blas.Blas }
+fails { blas.Error } {
+    if !julia_blood.tensor.is_valid(input) ||
+       input.cols != layer.input_features {
+        return .None
+    }
+
+    let hidden_result = julia_blood.linear.forward(layer.first, input)?
+    if hidden_result is .Some(hidden) {
+        let activated = Vec.with_capacity<f32>(hidden.rows * hidden.cols)
+        for i in 0u64..(hidden.rows * hidden.cols) {
+            let value = hidden.data[i]
+            if value > 0.0f32 {
+                activated.push(value)
+            } else {
+                activated.push(0.0f32)
+            }
+        }
+
+        let activation_tensor = julia_blood.tensor.new(
+            hidden.rows, hidden.cols, move activated
+        )
+        if activation_tensor is .Some(activation) {
+            return julia_blood.linear.forward(layer.second, activation)?
+        }
+    }
+    .None
+}
