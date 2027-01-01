@@ -1,5 +1,6 @@
 namespace julia_blood.embedding
 
+@derive(std.Json)
 pub struct Embedding {
     pub vocabulary_size: u64
     pub embedding_dimension: u64
