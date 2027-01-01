@@ -204,3 +204,55 @@ fails { blas.Error } {
     }
     .None
 }
+
+pub struct TrainingReport {
+    pub state: TrainingState
+    pub completed_steps: u64
+    pub last_loss: f32
+}
+
+pub fn fit(
+    mut state: TrainingState,
+    dataset: julia_blood.dataset.Dataset,
+    steps: u64,
+    sequence_length: u64,
+) -> Option<TrainingReport>
+needs { blas.Blas }
+fails { blas.Error } {
+    if steps == 0 || sequence_length == 0 ||
+       dataset.tokens.len() <= sequence_length {
+        return .None
+    }
+
+    let last_loss = 0.0f32
+    let completed = 0u64
+    let max_start = dataset.tokens.len() - sequence_length
+    for step_index in 0u64..steps {
+        let start = (state.step + step_index) % max_start
+        let batch = julia_blood.dataset.batch(
+            dataset, start, 1u64, sequence_length
+        )
+        if batch is .Some(training_batch) {
+            let result = train_step(
+                state,
+                training_batch.inputs,
+                training_batch.targets
+            )?
+            if result is .Some(updated) {
+                state = updated.state
+                last_loss = updated.loss
+                completed = completed + 1u64
+            } else {
+                return .None
+            }
+        } else {
+            return .None
+        }
+    }
+
+    .Some(TrainingReport {
+        state: state
+        completed_steps: completed
+        last_loss: last_loss
+    })
+}
