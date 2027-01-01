@@ -140,7 +140,7 @@ fails { blas.Error } {
         return .None
     }
 
-    let mut next_state = next_state.clone()
+    let next_state = state.clone()
 
     let optimizer_states = next_state.optimizer_states.clone()
     let forward_model = next_state.model.clone()
