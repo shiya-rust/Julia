@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build a licensed, language-balanced Julia pretraining corpus from HF datasets.
+"""Stream licensed candidate text into language-specific pools for Julia.
 
-Outputs UTF-8 one-document-per-line files plus per-document provenance sidecars.
-The 80/10/10 target is record-count based, not token-count based.
+This does not train a model or claim a 50/25/25 token balance. Token balancing
+happens after the tokenizer is trained and candidate pools are measured.
 """
 from __future__ import annotations
 
@@ -12,13 +12,14 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 try:
     from datasets import load_dataset
 except ImportError:
-    print("Missing dependency. Activate ~/julia-venv and install tools/requirements-tokenizer.txt", file=sys.stderr)
+    print("Activate ~/julia-venv and install tools/requirements-tokenizer.txt", file=sys.stderr)
     raise
 
 
@@ -33,22 +34,17 @@ SOURCES = {
         "license": "Apache-2.0",
         "url": "https://huggingface.co/datasets/OpenAssistant/oasst1",
     },
-    "ph_pretrain": {
-        "repo": "jpaulpoliquit/ph-pretrain",
-        "license": "Per-document; see license field",
-        "url": "https://huggingface.co/datasets/jpaulpoliquit/ph-pretrain",
-    },
-    "firecs": {
-        "repo": "ccosme/FiReCS",
-        "license": "CC-BY-4.0",
-        "url": "https://huggingface.co/datasets/ccosme/FiReCS",
+    "ph_pretrain_03": {
+        "repo": "jpaulpoliquit/ph-pretrain-03",
+        "license": "Per-record; only ODC-BY-1.0 and CC-BY-SA-4.0 included",
+        "url": "https://huggingface.co/datasets/jpaulpoliquit/ph-pretrain-03",
     },
 }
 
-WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
-TAGALOG_MARKERS = re.compile(
-    r"\b(ang|ng|mga|sa|na|naman|pero|kasi|ako|ikaw|siya|kami|tayo|hindi|opo|yung|iyon|ito|para|may|wala|lang|daw|raw|ba|po)\b",
-    re.IGNORECASE,
+ALLOWED_PH_LICENSES = {"odc-by-1.0", "cc-by-sa-4.0"}
+PII_PATTERNS = (
+    re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I),
+    re.compile(r"(?<!\w)(?:\+?\d[\d .()/-]{7,}\d)(?!\w)"),
 )
 
 
@@ -60,38 +56,27 @@ def clean_text(value: Any) -> str:
         return ""
     if text.count("http://") + text.count("https://") > 4:
         return ""
+    if any(pattern.search(text) for pattern in PII_PATTERNS):
+        return ""
     return text
 
 
-def stable_bucket(text: str) -> int:
-    return int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16) % 100
-
-
-def looks_taglish(text: str) -> bool:
-    words = WORD.findall(text)
-    if len(words) < 5:
-        return False
-    english = sum(1 for word in words if word.lower() in {
-        "the", "and", "is", "are", "you", "your", "this", "that", "for",
-        "with", "but", "not", "have", "was", "will", "can", "good", "very",
-        "quality", "worth", "price", "update", "order", "because", "really",
-    })
-    filipino = len(TAGALOG_MARKERS.findall(text))
-    return english >= 2 and filipino >= 1
+def stable_bucket(text: str, percent: int) -> str:
+    value = int(hashlib.sha256(text.encode("utf-8")).hexdigest()[:8], 16) % 100
+    return "validation" if value < percent else "train"
 
 
 class Sink:
     def __init__(self, root: Path, split: str, language: str):
-        self.root = root / split
-        self.root.mkdir(parents=True, exist_ok=True)
-        self.language = language
-        self.text_file = (self.root / f"{language}.txt").open("w", encoding="utf-8")
-        self.meta_file = (self.root / f"{language}.provenance.jsonl").open("w", encoding="utf-8")
+        folder = root / split
+        folder.mkdir(parents=True, exist_ok=True)
+        self.text_file = (folder / f"{language}.txt").open("w", encoding="utf-8")
+        self.meta_file = (folder / f"{language}.provenance.jsonl").open("w", encoding="utf-8")
         self.seen: set[str] = set()
         self.count = 0
-        self.licenses: Counter[str] = Counter()
+        self.language = language
 
-    def add(self, text: str, source: str, license_name: str, source_url: str, source_id: str = "") -> bool:
+    def add(self, text: str, metadata: dict[str, Any]) -> bool:
         text = clean_text(text)
         if not text:
             return False
@@ -99,16 +84,11 @@ class Sink:
         if digest in self.seen:
             return False
         self.seen.add(digest)
-        self.text_file.write(text.replace("\n", " ") + "\n")
-        self.meta_file.write(json.dumps({
-            "sha256": digest,
-            "source": source,
-            "source_id": source_id,
-            "license": license_name,
-            "source_url": source_url,
-        }, ensure_ascii=False) + "\n")
+        self.text_file.write(text + "\n")
+        self.meta_file.write(json.dumps(
+            {"sha256": digest, **metadata}, ensure_ascii=False, default=str
+        ) + "\n")
         self.count += 1
-        self.licenses[license_name] += 1
         return True
 
     def close(self):
@@ -116,18 +96,20 @@ class Sink:
         self.meta_file.close()
 
 
-def iter_rows(repo: str, split: str = "train") -> Iterable[dict]:
-    return load_dataset(repo, split=split, streaming=True)
+def stream(repo: str, seed: int):
+    dataset = load_dataset(repo, split="train", streaming=True)
+    return dataset.shuffle(seed=seed, buffer_size=10000)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", default="data/julia-corpus")
-    parser.add_argument("--english", type=int, default=80000, help="Maximum English training records")
-    parser.add_argument("--filipino", type=int, default=10000, help="Maximum Filipino training records")
-    parser.add_argument("--taglish", type=int, default=10000, help="Maximum Taglish training records")
+    parser.add_argument("--output", default="data/julia-corpus-candidates")
+    parser.add_argument("--max-records-per-language", type=int, default=200000)
     parser.add_argument("--validation-percent", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+    if args.max_records_per_language < 1:
+        parser.error("--max-records-per-language must be positive")
     if not 1 <= args.validation_percent <= 20:
         parser.error("--validation-percent must be 1..20")
 
@@ -138,116 +120,152 @@ def main() -> int:
         for split in ("train", "validation")
         for lang in ("en", "fil", "taglish")
     }
-    targets = {"en": args.english, "fil": args.filipino, "taglish": args.taglish}
-    totals = Counter()
+    counts = Counter()
     source_counts = Counter()
-    errors: list[str] = []
+    rejected = Counter()
+    errors = []
 
-    def add(lang: str, text: str, source: str, license_name: str, source_url: str, source_id: str = ""):
-        text = clean_text(text)
-        if not text:
+    def add(lang: str, text: Any, source: str, metadata: dict[str, Any],
+            explicit_split: str | None = None):
+        cleaned = clean_text(text)
+        if not cleaned:
+            rejected["invalid_or_pii"] += 1
             return
-        bucket = stable_bucket(text)
-        validation = bucket < args.validation_percent
-        split = "validation" if validation else "train"
-        ok = sinks[(split, lang)].add(text, source, license_name, source_url, source_id)
-        if ok:
-            totals[(split, lang)] += 1
+        split = explicit_split if explicit_split in {"train", "validation"} else stable_bucket(
+            cleaned, args.validation_percent
+        )
+        details = {
+            "source": source,
+            "source_url": SOURCES[source]["url"],
+            "declared_dataset_license": SOURCES[source]["license"],
+            **metadata,
+        }
+        if sinks[(split, lang)].add(cleaned, details):
+            counts[(split, lang)] += 1
             source_counts[(source, split, lang)] += 1
+        else:
+            rejected["duplicate"] += 1
 
-    # Educational English. Exclude scraped web-sample seed categories.
+    # English candidate pool: educational prose first, then reviewed English dialogue.
     try:
-        for row in iter_rows(SOURCES["cosmopedia"]["repo"]):
-            if totals[("train", "en")] >= targets["en"] * 0.75:
+        ds = stream(SOURCES["cosmopedia"]["repo"], args.seed)
+        for row in ds:
+            if counts[("train", "en")] >= args.max_records_per_language:
                 break
-            seed = str(row.get("seed_data", "")).lower()
-            if "web_samples" in seed or "web sample" in seed:
+            seed_data = str(row.get("seed_data", "")).lower()
+            if "web_samples" in seed_data or "web sample" in seed_data:
                 continue
-            add("en", row.get("text"), "HuggingFaceTB/cosmopedia-100k",
-                "Apache-2.0", SOURCES["cosmopedia"]["url"], str(row.get("prompt", ""))[:120])
+            add("en", row.get("text"), "cosmopedia", {
+                "source_id": str(row.get("prompt", ""))[:160],
+                "source_split": "train",
+                "format": row.get("format"),
+            })
     except Exception as exc:
         errors.append(f"Cosmopedia: {type(exc).__name__}: {exc}")
 
-    # English conversation, retaining both user and assistant turns.
     try:
-        for row in iter_rows(SOURCES["oasst1"]["repo"]):
-            if totals[("train", "en")] >= targets["en"]:
-                break
-            if row.get("lang") != "en" or row.get("deleted") is True:
-                continue
-            if row.get("review_result") is False:
-                continue
-            add("en", row.get("text"), "OpenAssistant/oasst1", "Apache-2.0",
-                SOURCES["oasst1"]["url"], str(row.get("message_id", "")))
+        if counts[("train", "en")] < args.max_records_per_language:
+            ds = stream(SOURCES["oasst1"]["repo"], args.seed)
+            for row in ds:
+                if counts[("train", "en")] >= args.max_records_per_language:
+                    break
+                if row.get("lang") != "en" or row.get("deleted") is True:
+                    continue
+                if row.get("review_result") is False:
+                    continue
+                add("en", row.get("text"), "oasst1", {
+                    "source_id": row.get("message_id", ""),
+                    "source_split": "train",
+                    "role": row.get("role"),
+                    "synthetic": row.get("synthetic"),
+                })
     except Exception as exc:
         errors.append(f"OASST1: {type(exc).__name__}: {exc}")
 
-    # Filipino general text. Only rows explicitly marked redistributable and not train-only.
+    # Filipino and Taglish use the current PH Pretrain 03 schema and per-row license.
     try:
-        for row in iter_rows(SOURCES["ph_pretrain"]["repo"]):
-            if totals[("train", "fil")] >= targets["fil"]:
-                break
-            if row.get("language_guess") != "tl":
+        ds = stream(SOURCES["ph_pretrain_03"]["repo"], args.seed)
+        for row in ds:
+            bucket = row.get("language_bucket")
+            if bucket not in {"filipino_formal", "filipino_casual", "taglish"}:
+                continue
+            lang = "taglish" if bucket == "taglish" else "fil"
+            if counts[("train", lang)] >= args.max_records_per_language:
+                continue
+            if row.get("language") != "tl":
                 continue
             if row.get("quality_bucket") not in {"A", "B"}:
                 continue
-            if row.get("redistribute") is not True or row.get("train_only") is True:
+            license_name = str(row.get("license") or "").lower()
+            if license_name not in ALLOWED_PH_LICENSES:
+                rejected["license"] += 1
                 continue
-            license_name = str(row.get("license") or "UNSPECIFIED")
-            add("fil", row.get("text"), "jpaulpoliquit/ph-pretrain", license_name,
-                SOURCES["ph_pretrain"]["url"], str(row.get("document_id", "")))
-    except Exception as exc:
-        errors.append(f"PH Pretrain: {type(exc).__name__}: {exc}")
-
-    # FiReCS supplies a small CC-BY-4.0 Taglish review sample, not general dialogue.
-    try:
-        for row in iter_rows(SOURCES["firecs"]["repo"]):
-            if totals[("train", "taglish")] >= targets["taglish"]:
+            source_split = str(row.get("split") or "").lower()
+            if source_split == "test":
+                continue
+            explicit_split = source_split if source_split in {"train", "validation"} else None
+            add(lang, row.get("text"), "ph_pretrain_03", {
+                "source_id": row.get("id", ""),
+                "source_split": source_split or "unspecified",
+                "source_license": license_name,
+                "source_url_record": row.get("url", ""),
+                "source_date": row.get("date", ""),
+                "source_type": row.get("source_type", ""),
+                "language_bucket": bucket,
+                "register": row.get("register", ""),
+                "language_confidence": row.get("language_confidence"),
+                "quality_bucket": row.get("quality_bucket"),
+            }, explicit_split)
+            if all(counts[("train", language)] >= args.max_records_per_language
+                   for language in ("fil", "taglish")):
                 break
-            review = row.get("review")
-            if not isinstance(review, str) or not looks_taglish(review):
-                continue
-            add("taglish", review, "ccosme/FiReCS", "CC-BY-4.0",
-                SOURCES["firecs"]["url"], str(row.get("label", "")))
     except Exception as exc:
-        errors.append(f"FiReCS: {type(exc).__name__}: {exc}")
+        errors.append(f"PH Pretrain 03: {type(exc).__name__}: {exc}")
 
     for sink in sinks.values():
         sink.close()
 
     manifest = {
-        "format": "julia-corpus-v1",
-        "created_utc": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
-        "sampling_target_record_counts": targets,
-        "validation_percent_hash_bucket": args.validation_percent,
-        "counts": {f"{split}/{lang}": totals[(split, lang)]
-                   for split in ("train", "validation") for lang in ("en", "fil", "taglish")},
+        "format": "julia-corpus-candidates-v2",
+        "created_utc": datetime.now(timezone.utc).isoformat(),
+        "target_token_mix": {"en": 0.50, "fil": 0.25, "taglish": 0.25},
+        "max_records_per_language": args.max_records_per_language,
+        "validation_percent_for_sources_without_split": args.validation_percent,
+        "shuffle_seed": args.seed,
+        "counts": {
+            f"{split}/{lang}": counts[(split, lang)]
+            for split in ("train", "validation") for lang in ("en", "fil", "taglish")
+        },
         "source_counts": [
-            {"source": key[0], "split": key[1], "language": key[2], "records": count}
-            for key, count in sorted(source_counts.items())
+            {"source": key[0], "split": key[1], "language": key[2], "records": value}
+            for key, value in sorted(source_counts.items())
         ],
+        "rejected": dict(rejected),
         "sources": SOURCES,
-        "license_note": (
-            "Per-document provenance is recorded in matching *.provenance.jsonl files. "
-            "PH Pretrain rows are included only when redistribute=true and train_only=false. "
-            "FiReCS is CC-BY-4.0 and its examples are product/service-review language exposure, not general dialogue. "
-            "Review all source terms and attribution obligations before redistribution."
-        ),
+        "notes": [
+            "These are candidate pools, not a token-balanced final corpus.",
+            "The 50/25/25 target must be enforced and reported using the actual Julia tokenizer's token counts.",
+            "PH Pretrain 03 language buckets are heuristic labels; preserve them in provenance.",
+            "Only PH Pretrain 03 rows with ODC-BY-1.0 or CC-BY-SA-4.0 and quality A/B are included.",
+            "Dataset-card licenses do not independently settle rights in underlying source material.",
+            "Email and phone-like strings are filtered heuristically; this is not complete PII detection.",
+            "Validation/test rows must never be moved into training. Source test rows are excluded.",
+            "Review attribution and share-alike obligations before redistributing the corpus.",
+        ],
         "errors": errors,
         "ready_for_training": False,
     }
-    (root / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (root / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    )
     print(json.dumps(manifest["counts"], indent=2))
     print(f"Manifest: {root / 'manifest.json'}")
     if errors:
-        print("Some sources failed; inspect manifest.json before proceeding.", file=sys.stderr)
+        print("Source errors found; inspect manifest.json.", file=sys.stderr)
         return 2
-    if not totals[("train", "en")] or not totals[("train", "fil")]:
-        print("Corpus incomplete: English and Filipino training records are both required.", file=sys.stderr)
+    if not all(counts[("train", lang)] for lang in ("en", "fil", "taglish")):
+        print("Candidate pools incomplete; all three training languages are required.", file=sys.stderr)
         return 3
-    if not totals[("train", "taglish")]:
-        print("No Taglish records collected from FiReCS; inspect the dataset load error or schema.", file=sys.stderr)
-        return 4
     return 0
 
 
