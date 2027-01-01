@@ -646,7 +646,7 @@ fails { blas.Error } {
                                     current_gradient
                                 )?
                                 if block_grad is .Some(gradient) {
-                                    current_gradient = gradient.input
+                                    current_gradient = gradient.input.clone()
                                     block_gradients.push(move gradient)
                                 } else {
                                     return .None
