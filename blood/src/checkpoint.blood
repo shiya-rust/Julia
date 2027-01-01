@@ -59,7 +59,7 @@ fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let encoded = std.sys.Fs.read_text(path)?
     let checkpoint = std.json.decode<TrainingCheckpoint>(encoded)?
     if checkpoint.format_version != 1u64 {
-        fail std.json.Bad {}
+        fail std.json.Bad { at: 0u64 }
     }
     checkpoint
 }
