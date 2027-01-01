@@ -28,8 +28,8 @@ pub fn parameter_breakdown(c: julia_blood.config.ModelConfig) -> ParameterBreakd
     let embeddings = v * h
     let attention_per_layer = 4 * (h * h + h)
     let feed_forward_per_layer = 2 * h * intermediate + intermediate + h
-    let normalization_per_layer = 2 * h
-    let final_normalization = h
+    let normalization_per_layer = 4 * h
+    let final_normalization = 2 * h
     let output_projection = if c.tie_embeddings { 0 } else { v * h }
 
     let attention = layers * attention_per_layer
