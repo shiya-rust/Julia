@@ -262,7 +262,7 @@ pub struct TrainingReport {
 }
 
 pub fn fit(
-    mut state: TrainingState,
+    move state: TrainingState,
     dataset: julia_blood.dataset.Dataset,
     steps: u64,
     sequence_length: u64,
@@ -290,7 +290,7 @@ fails { blas.Error } {
         )
         if batch is .Some(training_batch) {
             let result = train_step(
-                mut state,
+                state,
                 training_batch.inputs,
                 training_batch.targets
             )?
