@@ -122,6 +122,7 @@ run_all() {
 
     run_build
     run_maps
+    run_check "Blood static type check" blood check
     run_tests
 
     echo
@@ -148,6 +149,7 @@ case "${1:-help}" in
         ;;
     validate)
         run_maps
+        run_check "Blood static type check" blood check
         run_tests
         ;;
     status)
