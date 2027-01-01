@@ -2,9 +2,10 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT"
-case "${1:-help}" in
+OP="${1:-help}"
+shift || true
+case "$OP" in
   prepare)
-    shift
     python3 -m pip install -r tools/requirements-tokenizer.txt
     exec python3 tools/julia_tokenizer.py "$@"
     ;;
@@ -14,12 +15,24 @@ case "${1:-help}" in
   status)
     exec ./julia.sh status
     ;;
+  train|resume)
+    DATASET="${JULIA_DATASET:-data/julia-tokenizer/train.tokens}"
+    STEPS="${JULIA_STEPS:-100}"
+    SEQ="${JULIA_SEQUENCE_LENGTH:-64}"
+    CHECKPOINT="${JULIA_CHECKPOINT:-checkpoints/julia-training.json}"
+    mkdir -p "$(dirname "$CHECKPOINT")"
+    exec blood run --release -- "$OP" --dataset "$DATASET" --steps "$STEPS" --sequence-length "$SEQ" --checkpoint "$CHECKPOINT" "$@"
+    ;;
   help|--help|-h)
-    echo "Usage: ./julia-ready.sh {prepare CORPUS... [--output DIR] [--vocab-size 32768]|validate|status}"
-    echo "Training remains manual and disabled until the Blood runner is verified."
+    echo "Usage:"
+    echo "  ./julia-ready.sh prepare CORPUS... [--output DIR] [--vocab-size 32768]"
+    echo "  ./julia-ready.sh validate | status"
+    echo "  JULIA_STEPS=100 ./julia-ready.sh train"
+    echo "  JULIA_STEPS=100 ./julia-ready.sh resume"
+    echo "Training is only started by explicitly invoking train or resume."
     ;;
   *)
-    echo "Unknown command: $1" >&2
+    echo "Unknown command: $OP" >&2
     exit 2
     ;;
 esac
