@@ -31,6 +31,7 @@ test "training step computes gradients and updates every model parameter group" 
         targets.push(3u64)
         targets.push(4u64)
         targets.push(5u64)
+        let before_weights = state.model.embedding.weights.clone()
 
         let result = provide {
             blas.cblas.Sys,
@@ -43,6 +44,24 @@ test "training step computes gradients and updates every model parameter group" 
             assert updated.state.step == 1u64
             assert updated.state.tokens_seen == 3u64
             assert std.f32.is_finite(updated.loss)
+
+            let changed = false
+            for i in 0u64..before_weights.data.len() {
+                if before_weights.data[i] != updated.state.model.embedding.weights.data[i] {
+                    changed = true
+                }
+            }
+            assert changed
+
+            assert updated.state.optimizer_states.len() == 19u64
+            let optimizer_states = updated.state.optimizer_states.clone()
+            for i in 0u64..19u64 {
+                let current = optimizer_states.remove(std.text.show(i))
+                assert current is .Some(_)
+                if current is .Some(value) {
+                    assert value.step == 1u64
+                }
+            }
         }
     } else {
         assert false
