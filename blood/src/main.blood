@@ -40,7 +40,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             let selected_config = if config is .Some(value) { value } else { return 2 }
             let model = julia_blood.model.new(selected_config)
             if model is .Some(value) {
-                julia_blood.training.new(value, 0.0001f32, 0.01f32)
+                julia_blood.training.new(move value, 0.0001f32, 0.01f32)
             } else { Option<julia_blood.training.TrainingState>.None }
         } else if command.operation == "resume" {
             let saved = julia_blood.checkpoint.load_training(command.checkpoint)?
