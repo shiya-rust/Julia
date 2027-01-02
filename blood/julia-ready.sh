@@ -28,8 +28,8 @@ case "$OP" in
     echo "Usage:"
     echo "  ./julia-ready.sh prepare CORPUS... [--output DIR] [--vocab-size 32768]"
     echo "  ./julia-ready.sh validate | status"
-    echo "  JULIA_STEPS=100 ./julia-ready.sh train"
-    echo "  JULIA_STEPS=100 ./julia-ready.sh resume"
+    echo "  JULIA_MODEL_SIZE=300m JULIA_STEPS=1 JULIA_SEQUENCE_LENGTH=16 ./julia-ready.sh train"
+    echo "  JULIA_MODEL_SIZE=300m JULIA_STEPS=100 ./julia-ready.sh resume"
     echo "Training is only started by explicitly invoking train or resume."
     ;;
   *)
