@@ -213,7 +213,9 @@ def main() -> int:
             source_split = str(row.get("split") or "").lower()
             if source_split == "test":
                 continue
-            explicit_split = source_split if source_split in {"train", "validation"} else None
+            # Preserve source validation; deterministically reserve validation from source train.
+            # Source test rows were excluded above and are never reassigned.
+            explicit_split = "validation" if source_split == "validation" else None
             add(lang, row.get("text"), "ph_pretrain_03", {
                 "source_id": row.get("id", ""),
                 "source_split": source_split or "unspecified",
