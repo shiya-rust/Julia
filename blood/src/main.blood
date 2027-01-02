@@ -34,7 +34,7 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
         let state = if command.operation == "train" {
             let config = julia_blood.config.config_for_size(command.model_size)
             if config is .None {
-                std.sys.Stdio.write_out("Unknown model size. Use --model-size 10m or --model-size 300m.\\n")?
+                std.sys.Stdio.write_out("Unknown model size. Use --model-size 10m or --model-size 300m.\n")?
                 return 2
             }
             let selected_config = if config is .Some(value) { value } else { return 2 }
