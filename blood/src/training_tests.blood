@@ -16,7 +16,7 @@ fn tiny_config() -> julia_blood.config.ModelConfig {
 fn tiny_state() -> Option<julia_blood.training.TrainingState> {
     let model = julia_blood.model.new(tiny_config())
     if model is .Some(value) {
-        return julia_blood.training.new(value, 0.0001f32, 0.0f32)
+        return julia_blood.training.new(move value, 0.0001f32, 0.0f32)
     }
     .None
 }
