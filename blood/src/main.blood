@@ -6,6 +6,8 @@ pub struct JuliaCommand {
     operation: str,
     @cli.Command(short: "d", help: "Prepared token dataset", default: "data/julia-tokenizer/train.tokens")
     dataset: str,
+    @cli.Command(short: "m", help: "Model size: 10m or 300m", default: "10m")
+    model_size: str,
     @cli.Command(short: "s", help: "Number of training steps", default: "100")
     steps: u64,
     @cli.Command(short: "l", help: "Sequence length", default: "64")
@@ -30,7 +32,13 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             return 2
         }
         let state = if command.operation == "train" {
-            let model = julia_blood.model.new(julia_blood.config.default_config())
+            let config = julia_blood.config.config_for_size(command.model_size)
+            if config is .None {
+                std.sys.Stdio.write_out("Unknown model size. Use --model-size 10m or --model-size 300m.\\n")?
+                return 2
+            }
+            let selected_config = if config is .Some(value) { value } else { return 2 }
+            let model = julia_blood.model.new(selected_config)
             if model is .Some(value) {
                 julia_blood.training.new(value, 0.0001f32, 0.01f32)
             } else { Option<julia_blood.training.TrainingState>.None }
