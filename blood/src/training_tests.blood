@@ -156,7 +156,7 @@ test "training reduces fixed batch loss after 100 updates" {
                     for _ in 0u64..100u64 {
                         if completed {
                             let result = julia_blood.training.train_step(
-                                current, inputs.clone(), targets.clone()
+                                current.clone(), inputs.clone(), targets.clone()
                             )?
                             if result is .Some(updated) {
                                 current = updated.state
