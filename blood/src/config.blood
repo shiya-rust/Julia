@@ -47,3 +47,13 @@ pub fn is_valid(c: ModelConfig) -> bool {
     c.hidden_size % c.num_attention_heads == 0 &&
     (c.hidden_size / c.num_attention_heads) % 2 == 0
 }
+
+pub fn config_for_size(size: str) -> Option<ModelConfig> {
+    if size == "10m" {
+        return .Some(default_config())
+    }
+    if size == "300m" {
+        return .Some(large_config())
+    }
+    .None
+}
