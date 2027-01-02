@@ -46,7 +46,7 @@ priv fn apply_optimizer(
     let clipped_gradient = if gradient_norm > 1.0f32 {
         julia_blood.tensor.scale(gradients, 1.0f32 / gradient_norm)
     } else {
-        Option<julia_blood.tensor.Tensor>.Some(gradients)
+        Option<julia_blood.tensor.Tensor>.Some(gradients.clone())
     }
     if clipped_gradient is .Some(clipped) {
     let current = states.remove(std.text.show(index))
