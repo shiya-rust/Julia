@@ -117,3 +117,19 @@ test "tiny model checkpoint round trips through the filesystem" {
         assert false
     }
 }
+
+test "model-size selector returns the requested configurations" {
+    if julia_blood.config.config_for_size("10m") is .Some(small) {
+        assert small.name == "Julia-Blood-10M"
+        assert julia_blood.model.parameter_count(small) == 9968640u64
+    } else {
+        assert false
+    }
+    if julia_blood.config.config_for_size("300m") is .Some(large) {
+        assert large.name == "Julia-Blood-300M"
+        assert julia_blood.model.parameter_count(large) == 298077184u64
+    } else {
+        assert false
+    }
+    assert julia_blood.config.config_for_size("unknown") is .None
+}
