@@ -46,7 +46,7 @@ priv fn apply_optimizer(
     let clipped_gradient = if gradient_norm > 1.0f32 {
         julia_blood.tensor.scale(gradients, 1.0f32 / gradient_norm)
     } else {
-        .Some(gradients)
+        Option<julia_blood.tensor.Tensor>.Some(gradients)
     }
     if clipped_gradient is .Some(clipped) {
     let current = states.remove(std.text.show(index))
@@ -64,7 +64,7 @@ priv fn apply_optimizer(
 }
 
 pub fn new(
-    model: julia_blood.model.TransformerModel,
+    move model: julia_blood.model.TransformerModel,
     learning_rate: f32,
     weight_decay: f32,
 ) -> Option<TrainingState> {
@@ -119,7 +119,7 @@ pub fn new(
 }
 
 pub fn train_step(
-    state: TrainingState,
+    move state: TrainingState,
     token_ids: Vec<u64>,
     targets: Vec<u64>,
 ) -> Option<TrainingStepResult>
