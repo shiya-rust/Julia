@@ -20,8 +20,9 @@ case "$OP" in
     STEPS="${JULIA_STEPS:-100}"
     SEQ="${JULIA_SEQUENCE_LENGTH:-64}"
     CHECKPOINT="${JULIA_CHECKPOINT:-checkpoints/julia-training.json}"
+    MODEL_SIZE="${JULIA_MODEL_SIZE:-10m}"
     mkdir -p "$(dirname "$CHECKPOINT")"
-    exec blood run --release -- "$OP" --dataset "$DATASET" --steps "$STEPS" --sequence-length "$SEQ" --checkpoint "$CHECKPOINT" "$@"
+    exec blood run --release -- "$OP" --dataset "$DATASET" --model-size "$MODEL_SIZE" --steps "$STEPS" --sequence-length "$SEQ" --checkpoint "$CHECKPOINT" "$@"
     ;;
   help|--help|-h)
     echo "Usage:"
