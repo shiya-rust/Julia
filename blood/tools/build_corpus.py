@@ -105,11 +105,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", default="data/julia-corpus-candidates")
     parser.add_argument("--max-records-per-language", type=int, default=200000)
+    parser.add_argument("--max-taglish-records", type=int, default=10000)
+    parser.add_argument("--max-ph-scan", type=int, default=350000)
     parser.add_argument("--validation-percent", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    if args.max_records_per_language < 1:
-        parser.error("--max-records-per-language must be positive")
+    if min(args.max_records_per_language, args.max_taglish_records, args.max_ph_scan) < 1:
+        parser.error("record limits must be positive")
     if not 1 <= args.validation_percent <= 20:
         parser.error("--validation-percent must be 1..20")
 
@@ -185,12 +187,20 @@ def main() -> int:
     # Filipino and Taglish use the current PH Pretrain 03 schema and per-row license.
     try:
         ds = stream(SOURCES["ph_pretrain_03"]["repo"], args.seed)
+        ph_scanned = 0
         for row in ds:
+            ph_scanned += 1
+            if ph_scanned % 25000 == 0:
+                print(f"PH Pretrain 03 scanned {ph_scanned:,}; Filipino={counts[('train', 'fil')]:,}; Taglish={counts[('train', 'taglish')]:,}", flush=True)
+            if ph_scanned >= args.max_ph_scan:
+                print(f"PH scan limit reached: {args.max_ph_scan:,}", flush=True)
+                break
             bucket = row.get("language_bucket")
             if bucket not in {"filipino_formal", "filipino_casual", "taglish"}:
                 continue
             lang = "taglish" if bucket == "taglish" else "fil"
-            if counts[("train", lang)] >= args.max_records_per_language:
+            lang_limit = args.max_taglish_records if lang == "taglish" else args.max_records_per_language
+            if counts[("train", lang)] >= lang_limit:
                 continue
             if (row.get("language") or row.get("detected_lang")) != "tl":
                 continue
@@ -216,8 +226,8 @@ def main() -> int:
                 "language_confidence": row.get("language_confidence"),
                 "quality_bucket": row.get("quality_bucket"),
             }, explicit_split)
-            if all(counts[("train", language)] >= args.max_records_per_language
-                   for language in ("fil", "taglish")):
+            if (counts[("train", "fil")] >= args.max_records_per_language
+                    and counts[("train", "taglish")] >= args.max_taglish_records):
                 break
     except Exception as exc:
         errors.append(f"PH Pretrain 03: {type(exc).__name__}: {exc}")
@@ -230,6 +240,9 @@ def main() -> int:
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "target_token_mix": {"en": 0.50, "fil": 0.25, "taglish": 0.25},
         "max_records_per_language": args.max_records_per_language,
+        "max_taglish_records": args.max_taglish_records,
+        "max_ph_scan": args.max_ph_scan,
+        "ph_records_scanned": locals().get("ph_scanned", 0),
         "validation_percent_for_sources_without_split": args.validation_percent,
         "shuffle_seed": args.seed,
         "counts": {
