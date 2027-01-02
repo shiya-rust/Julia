@@ -54,11 +54,14 @@ needs { std.sys.Stdio, std.sys.Fs, blas.Blas } {
             if dataset is .Some(tokens) {
                 let result = julia_blood.training.fit(initial_state, tokens, command.steps, command.sequence_length)?
                 if result is .Some(report) {
+                    let completed_steps = report.completed_steps
+                    let step = report.state.step
+                    let tokens_seen = report.state.tokens_seen
                     let saved = julia_blood.checkpoint.save_training(command.checkpoint, report.state)?
                     if saved {
-                        std.sys.Stdio.write_out("Training steps: ${report.completed_steps}\n")?
-                        std.sys.Stdio.write_out("Step: ${report.state.step}\n")?
-                        std.sys.Stdio.write_out("Tokens seen: ${report.state.tokens_seen}\n")?
+                        std.sys.Stdio.write_out("Training steps: ${completed_steps}\n")?
+                        std.sys.Stdio.write_out("Step: ${step}\n")?
+                        std.sys.Stdio.write_out("Tokens seen: ${tokens_seen}\n")?
                         std.sys.Stdio.write_out("Last loss: ${report.last_loss}\n")?
                         std.sys.Stdio.write_out("Checkpoint: ${command.checkpoint}\n")?
                         return 0
