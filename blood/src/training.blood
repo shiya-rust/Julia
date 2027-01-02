@@ -109,7 +109,7 @@ pub fn new(
     }
 
     .Some(TrainingState {
-        model: model.clone()
+        model: model
         optimizer_states: states
         step: 0u64
         tokens_seen: 0u64
